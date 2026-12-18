@@ -182,6 +182,10 @@ public:
         }
         g.drawImage(cache[k], r, juce::RectanglePlacement::stretchToFit);
     }
+    bool hitTest(int x, int y) override
+    {
+        return getLocalBounds().toFloat().withSizeKeepingCentre(BW + 8.0f, BH + 8.0f).contains((float)x, (float)y);
+    }
     void poll() override
     {
         bool l = isOn ? isOn() : false;
@@ -225,6 +229,26 @@ private:
 };
 
 /* ------------------------------------------------------------------------------- an LED --- */
+/* ------------------------------ smoked glass over a display: one look for the name and the number --- */
+static void glassOver(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    using namespace juce;
+    /* the glass: a soft reflection without edges, lighter at the top, the frame's shadow at the bottom */
+    ColourGradient rf(Colours::white.withAlpha(0.07f), r.getX(), r.getY(), Colours::white.withAlpha(0.0f), r.getX(), r.getCentreY(), false);
+    g.setGradientFill(rf);
+    g.fillRoundedRectangle(r, 3.0f);
+    ColourGradient lamp(Colours::white.withAlpha(0.05f), r.getX() + r.getWidth() * 0.18f, r.getY(), Colours::white.withAlpha(0.0f),
+                r.getX() + r.getWidth() * 0.45f, r.getBottom(), false);
+    g.setGradientFill(lamp);
+    g.fillRoundedRectangle(r, 3.0f);
+    g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), r.getX(), r.getBottom() - 8.0f, Colours::black.withAlpha(0.5f), r.getX(), r.getBottom(), false));
+    g.fillRoundedRectangle(r, 3.0f);
+    g.setColour(Colours::black);
+    g.drawRoundedRectangle(r, 3.0f, 1.2f);
+    g.setColour(Colours::white.withAlpha(0.08f));
+    g.drawRoundedRectangle(r.reduced(1.2f), 2.5f, 0.6f);
+}
+
 class Led : public juce::Component, public Panel::Live
 {
 public:
@@ -249,7 +273,11 @@ class Seg : public juce::Component, public Panel::Live
 {
 public:
     explicit Seg(Panel &p) : panel(p) { setInterceptsMouseClicks(false, false); }
-    void paint(juce::Graphics &g) override { drawSevenSeg(g, getLocalBounds().toFloat(), text, dots); }
+    void paint(juce::Graphics &g) override
+    {
+        drawSevenSeg(g, getLocalBounds().toFloat(), text, dots);
+        glassOver(g, getLocalBounds().toFloat());
+    }
     void poll() override
     {
         bool d[3];
@@ -320,20 +348,7 @@ public:
                     }
             }
         }
-        /* the glass: a soft reflection without edges, lighter at the top, the frame's shadow at the bottom */
-        ColourGradient rf(Colours::white.withAlpha(0.07f), r.getX(), r.getY(), Colours::white.withAlpha(0.0f), r.getX(), r.getCentreY(), false);
-        g.setGradientFill(rf);
-        g.fillRoundedRectangle(r, 3.0f);
-        ColourGradient lamp(Colours::white.withAlpha(0.05f), r.getX() + r.getWidth() * 0.18f, r.getY(), Colours::white.withAlpha(0.0f),
-                            r.getX() + r.getWidth() * 0.45f, r.getBottom(), false);
-        g.setGradientFill(lamp);
-        g.fillRoundedRectangle(r, 3.0f);
-        g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), r.getX(), r.getBottom() - 8.0f, Colours::black.withAlpha(0.5f), r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle(r, 3.0f);
-        g.setColour(Colours::black);
-        g.drawRoundedRectangle(r, 3.0f, 1.2f);
-        g.setColour(Colours::white.withAlpha(0.08f));
-        g.drawRoundedRectangle(r.reduced(1.2f), 2.5f, 0.6f);
+        glassOver(g, r);
     }
     void poll() override
     {
@@ -549,7 +564,7 @@ void Panel::build()
                       std::function<RP *()> prm = nullptr, bool label = true) {
         auto *b = add<Btn>(std::move(press), std::move(on), lbl);
         b->param = std::move(prm);
-        b->setBounds(juce::Rectangle<float>(BW + 12.0f, BH + 14.0f).withCentre({cx, top + CY}).toNearestInt());
+        b->setBounds(juce::Rectangle<float>(BW * 2.5f, BW * 2.5f).withCentre({cx, top + CY}).toNearestInt());   /* (room for its glow) */
         if (label)
             legend(lbl, cx, top + 94.0f);
         return b;
@@ -564,7 +579,7 @@ void Panel::build()
         for (size_t i = 0; i < v.size(); i++) {
             float x = cx + ((float)i - 0.5f * (float)(v.size() - 1)) * gap;
             auto *l = add<Led>(v[i].second);
-            l->setBounds(juce::Rectangle<float>(16.0f, 16.0f).withCentre({x, top + 30.0f}).toNearestInt());
+            l->setBounds(juce::Rectangle<float>(36.0f, 36.0f).withCentre({x, top + 30.0f}).toNearestInt());   /* (room for its glow) */
             legend(v[i].first, x, top + 19.0f, 40.0f, 9.0f);
         }
     };

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 10) */
-/* The editor: PROBLEM 10's front panel, drawn at 1760 x 560 and scaled to the window (drag the corner). The panel
+/* The editor: PROBLEM 10's front panel, drawn at 1960 x 560 and scaled to the window (drag the corner). The panel
  * follows the Prophet-10's: POLY-MOD, LFO and WHEEL-MOD on the left, the oscillators and the mixer, the filter with
  * its envelope, the amplifier; below them glide and unison and the programmer. PROBLEM 10's own: the VOICES block
  * (5 / 10, SINGLE / LAYER / SPLIT, which part the panel edits, the split point), and the program's name in a display.
@@ -18,7 +18,7 @@ namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* t
 class Problem10Panel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1760, H = 560;
+    static constexpr int W = 1960, H = 560;
     explicit Problem10Panel(Problem10Processor &);
     ~Problem10Panel() override;
     void paint(juce::Graphics &) override;

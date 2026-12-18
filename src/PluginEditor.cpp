@@ -543,66 +543,85 @@ void Panel::build()
         legend(t, (x0 + x1) * 0.5f, top + 108.0f, x1 - x0, 9.5f);
     };
 
+    /* the items of a section sit in slots as wide as they need (a knob 72, a button 56..66, a long name more); the room
+       left over goes evenly between them, half of it at the two ends: every section's contents centred, nothing squeezed */
+    auto centres = [](float x0, float x1, std::vector<float> w) {
+        const float pad = 12.0f;
+        float tot = 0.0f;
+        for (float v : w) tot += v;
+        float gap = juce::jmax(0.0f, (x1 - x0 - 2.0f * pad - tot) / (float)w.size());
+        std::vector<float> c;
+        float x = x0 + pad + gap * 0.5f;
+        for (float v : w) {
+            c.push_back(x + v * 0.5f);
+            x += v + gap;
+        }
+        return c;
+    };
+    /* the columns (the frames' edges) */
+    const float L0 = 60.0f, L1 = 446.0f;                       /* POLY-MOD, LFO, WHEEL-MOD */
+    const float M0 = 462.0f, OA1 = 824.0f, MX0 = 840.0f, M1 = 1080.0f, OB1 = 1008.0f, GU1 = 856.0f;
+    const float F0 = 1096.0f, F1 = 1476.0f;                    /* FILTER */
+    const float R0 = 1492.0f, R1 = 1900.0f;                    /* VOICES, AMPLIFIER */
+    const float PG0 = 872.0f, PG1 = 1660.0f;                   /* PROGRAMMER */
+
     /* ---- row 1: POLY-MOD, OSCILLATOR A, MIXER, FILTER, VOICES */
     {
-        const float x0 = 60.0f, x1 = 392.0f;
-        frame(x0, x1, T1, FH, "POLY-MOD");
-        knob(P(P_PM_FENV), "FILT ENV", slot(x0, x1, 5, 0), T1);
-        knob(P(P_PM_OSCB), "OSC B", slot(x0, x1, 5, 1), T1);
-        toggle(P_PM_FREQA, "FREQ A", slot(x0, x1, 5, 2), T1);
-        toggle(P_PM_PWA, "PW A", slot(x0, x1, 5, 3), T1);
-        toggle(P_PM_FILT, "FILTER", slot(x0, x1, 5, 4), T1);
-        group("SOURCE AMOUNT", slot(x0, x1, 5, 0) - 26.0f, slot(x0, x1, 5, 1) + 26.0f, T1);
-        group("DESTINATION", slot(x0, x1, 5, 2) - 20.0f, slot(x0, x1, 5, 4) + 20.0f, T1);
+        frame(L0, L1, T1, FH, "POLY-MOD");
+        auto c = centres(L0, L1, {72, 72, 58, 58, 58});
+        knob(P(P_PM_FENV), "FILT ENV", c[0], T1);
+        knob(P(P_PM_OSCB), "OSC B", c[1], T1);
+        toggle(P_PM_FREQA, "FREQ A", c[2], T1);
+        toggle(P_PM_PWA, "PW A", c[3], T1);
+        toggle(P_PM_FILT, "FILTER", c[4], T1);
+        group("SOURCE AMOUNT", c[0] - 26.0f, c[1] + 26.0f, T1);
+        group("DESTINATION", c[2] - 20.0f, c[4] + 20.0f, T1);
     }
     {
-        const float x0 = 408.0f, x1 = 748.0f;
-        frame(x0, x1, T1, FH, "OSCILLATOR A");
-        knob(P(P_A_FREQ), "FREQUENCY", slot(x0, x1, 5, 0), T1);
-        toggle(P_A_SAW, "SAW", slot(x0, x1, 5, 1), T1);
-        toggle(P_A_PULSE, "PULSE", slot(x0, x1, 5, 2), T1);
-        icon(1, slot(x0, x1, 5, 1), T1 + 28.0f);
-        icon(6, slot(x0, x1, 5, 2), T1 + 28.0f);
-        knob(P(P_A_PW), "PULSE WIDTH", slot(x0, x1, 5, 3), T1);
-        toggle(P_SYNC, "SYNC", slot(x0, x1, 5, 4), T1);
-        group("SHAPE", slot(x0, x1, 5, 1) - 20.0f, slot(x0, x1, 5, 2) + 20.0f, T1);
+        frame(M0, OA1, T1, FH, "OSCILLATOR A");
+        auto c = centres(M0, OA1, {72, 58, 58, 80, 58});
+        knob(P(P_A_FREQ), "FREQUENCY", c[0], T1);
+        toggle(P_A_SAW, "SAW", c[1], T1);
+        toggle(P_A_PULSE, "PULSE", c[2], T1);
+        icon(1, c[1], T1 + 28.0f);
+        icon(6, c[2], T1 + 28.0f);
+        knob(P(P_A_PW), "PULSE WIDTH", c[3], T1);
+        toggle(P_SYNC, "SYNC", c[4], T1);
+        group("SHAPE", c[1] - 20.0f, c[2] + 20.0f, T1);
     }
     {
-        const float x0 = 764.0f, x1 = 952.0f;
-        frame(x0, x1, T1, FH, "MIXER");
-        knob(P(P_MIX_A), "OSC A", slot(x0, x1, 3, 0), T1);
-        knob(P(P_MIX_B), "OSC B", slot(x0, x1, 3, 1), T1);
-        knob(P(P_MIX_N), "NOISE", slot(x0, x1, 3, 2), T1);
+        frame(MX0, M1, T1, FH, "MIXER");
+        auto c = centres(MX0, M1, {72, 72, 72});
+        knob(P(P_MIX_A), "OSC A", c[0], T1);
+        knob(P(P_MIX_B), "OSC B", c[1], T1);
+        knob(P(P_MIX_N), "NOISE", c[2], T1);
     }
     {
-        const float x0 = 968.0f, x1 = 1372.0f;
-        frame(x0, x1, T1, T2 + FH - T1, "FILTER");
-        float bx = slot(x0, x1, 5, 0);
+        frame(F0, F1, T1, T2 + FH - T1, "FILTER");
+        auto c = centres(F0, F1, {58, 72, 80, 80, 66});
         button([this, part] { proc.setValue(part(), P_FREV, proc.value(part(), P_FREV) ? 0 : 1); },
-               [] { return false; }, "REV", bx, T1, P(P_FREV));
-        leds(bx, T1, {{"1/2", [this, part] { return proc.value(part(), P_FREV) == 0; }}, {"3", [this, part] { return proc.value(part(), P_FREV) == 1; }}});
-        knob(P(P_CUTOFF), "CUTOFF", slot(x0, x1, 5, 1), T1);
-        knob(P(P_RESO), "RESONANCE", slot(x0, x1, 5, 2), T1);
-        knob(P(P_ENVAMT), "ENV AMOUNT", slot(x0, x1, 5, 3), T1);
-        float kx = slot(x0, x1, 5, 4);
+               [] { return false; }, "REV", c[0], T1, P(P_FREV));
+        leds(c[0], T1, {{"1/2", [this, part] { return proc.value(part(), P_FREV) == 0; }}, {"3", [this, part] { return proc.value(part(), P_FREV) == 1; }}});
+        knob(P(P_CUTOFF), "CUTOFF", c[1], T1);
+        knob(P(P_RESO), "RESONANCE", c[2], T1);
+        knob(P(P_ENVAMT), "ENV AMOUNT", c[3], T1);
         button([this, part] { proc.setValue(part(), P_KBD, (proc.value(part(), P_KBD) + 1) % 3); },
-               [this, part] { return proc.value(part(), P_KBD) != 0; }, "KEYBOARD", kx, T1, P(P_KBD));
-        leds(kx, T1, {{"HALF", [this, part] { return proc.value(part(), P_KBD) == KB_HALF; }}, {"FULL", [this, part] { return proc.value(part(), P_KBD) == KB_FULL; }}});
-        /* row 2 inside: the filter's envelope under CUTOFF .. KEYBOARD */
+               [this, part] { return proc.value(part(), P_KBD) != 0; }, "KEYBOARD", c[4], T1, P(P_KBD));
+        leds(c[4], T1, {{"HALF", [this, part] { return proc.value(part(), P_KBD) == KB_HALF; }}, {"FULL", [this, part] { return proc.value(part(), P_KBD) == KB_FULL; }}});
+        /* row 2 inside: the filter's envelope in the columns of CUTOFF .. KEYBOARD */
         const char *N[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
         for (int i = 0; i < 4; i++)
-            knob(P(P_FA + i), N[i], slot(x0 + (x1 - x0) * 0.2f, x1, 4, i), T2);
-        legend("ENVELOPE", slot(x0, x1, 5, 0), T2 + CY, 70.0f, 10.0f);
-        played.push_back({slot(x0, x1, 5, 1), T1 + CY});
-        played.push_back({slot(x0, x1, 5, 2), T1 + CY});
+            knob(P(P_FA + i), N[i], c[(size_t)i + 1], T2);
+        legend("ENVELOPE", c[0], T2 + CY, 70.0f, 10.0f);
+        played.push_back({c[1], T1 + CY});
+        played.push_back({c[2], T1 + CY});
     }
     {
-        const float x0 = 1388.0f, x1 = 1700.0f;
-        frame(x0, x1, T1, FH, "VOICES");
-        float vx = slot(x0, x1, 6, 0);
-        button([this] { proc.setGlobal(G_VOICES, proc.gvalue(G_VOICES) ? 0 : 1); }, [] { return false; }, "VOICE MODE", vx, T1, Gp(G_VOICES), false);
-        legend("VOICES", vx, T1 + 94.0f);
-        leds(vx, T1, {{"5", [this] { return proc.gvalue(G_VOICES) == 0; }}, {"10", [this] { return proc.gvalue(G_VOICES) == 1; }}});
+        frame(R0, R1, T1, FH, "VOICES");
+        auto c = centres(R0, R1, {58, 58, 58, 58, 58, 60});
+        button([this] { proc.setGlobal(G_VOICES, proc.gvalue(G_VOICES) ? 0 : 1); }, [] { return false; }, "VOICE MODE", c[0], T1, Gp(G_VOICES), false);
+        legend("VOICES", c[0], T1 + 94.0f);
+        leds(c[0], T1, {{"5", [this] { return proc.gvalue(G_VOICES) == 0; }}, {"10", [this] { return proc.gvalue(G_VOICES) == 1; }}});
         const char *MN[3] = {"SINGLE", "LAYER", "SPLIT"};
         for (int m = 0; m < 3; m++)
             button([this, m] {
@@ -613,71 +632,68 @@ void Panel::build()
                            proc.setGlobal(G_EDIT, 0);
                    },
                    [this, m] { return proc.gvalue(G_MODE) == m && (m == MO_SINGLE || proc.gvalue(G_VOICES) == 1); }, MN[m],
-                   slot(x0, x1, 6, 1 + m), T1, Gp(G_MODE));
-        float ex = slot(x0, x1, 6, 4);
-        button([this] { proc.setGlobal(G_EDIT, proc.gvalue(G_EDIT) ? 0 : 1); }, [] { return false; }, "EDIT", ex, T1, Gp(G_EDIT));
-        leds(ex, T1, {{"A", [this] { return proc.gvalue(G_EDIT) == 0; }}, {"B", [this] { return proc.gvalue(G_EDIT) == 1; }}});
-        knob(Gp(G_SPLIT), "SPLIT AT", slot(x0, x1, 6, 5), T1, true);
+                   c[(size_t)m + 1], T1, Gp(G_MODE));
+        button([this] { proc.setGlobal(G_EDIT, proc.gvalue(G_EDIT) ? 0 : 1); }, [] { return false; }, "EDIT", c[4], T1, Gp(G_EDIT));
+        leds(c[4], T1, {{"A", [this] { return proc.gvalue(G_EDIT) == 0; }}, {"B", [this] { return proc.gvalue(G_EDIT) == 1; }}});
+        knob(Gp(G_SPLIT), "SPLIT AT", c[5], T1, true);
     }
 
     /* ---- row 2: LFO, OSCILLATOR B, VINTAGE, (the filter's envelope), AMPLIFIER */
     {
-        const float x0 = 60.0f, x1 = 392.0f;
-        frame(x0, x1, T2, FH, "LFO");
-        knob(P(P_LFO_INIT), "INITIAL AMOUNT", x0 + 46.0f, T2);
-        knob(P(P_LFO_FREQ), "FREQUENCY", x0 + 136.0f, T2);
-        const float b0 = x0 + 180.0f;
-        toggle(P_LFO_SAW, "SAW", slot(b0, x1, 3, 0), T2);
-        toggle(P_LFO_TRI, "TRIANGLE", slot(b0, x1, 3, 1), T2);
-        toggle(P_LFO_SQR, "SQUARE", slot(b0, x1, 3, 2), T2);
-        icon(1, slot(b0, x1, 3, 0), T2 + 28.0f);
-        icon(0, slot(b0, x1, 3, 1), T2 + 28.0f);
-        icon(3, slot(b0, x1, 3, 2), T2 + 28.0f);
-        group("SHAPE", slot(b0, x1, 3, 0) - 20.0f, slot(b0, x1, 3, 2) + 20.0f, T2);
+        frame(L0, L1, T2, FH, "LFO");
+        auto c = centres(L0, L1, {96, 72, 58, 62, 58});
+        knob(P(P_LFO_INIT), "INITIAL AMOUNT", c[0], T2);
+        knob(P(P_LFO_FREQ), "FREQUENCY", c[1], T2);
+        toggle(P_LFO_SAW, "SAW", c[2], T2);
+        toggle(P_LFO_TRI, "TRIANGLE", c[3], T2);
+        toggle(P_LFO_SQR, "SQUARE", c[4], T2);
+        icon(1, c[2], T2 + 28.0f);
+        icon(0, c[3], T2 + 28.0f);
+        icon(3, c[4], T2 + 28.0f);
+        group("SHAPE", c[2] - 20.0f, c[4] + 20.0f, T2);
     }
     {
-        const float x0 = 408.0f, x1 = 880.0f;
-        frame(x0, x1, T2, FH, "OSCILLATOR B");
-        knob(P(P_B_FREQ), "FREQUENCY", slot(x0, x1, 8, 0), T2);
-        knob(P(P_B_FINE), "FINE", slot(x0, x1, 8, 1), T2);
-        toggle(P_B_SAW, "SAW", slot(x0, x1, 8, 2), T2);
-        toggle(P_B_TRI, "TRIANGLE", slot(x0, x1, 8, 3), T2);
-        toggle(P_B_PULSE, "PULSE", slot(x0, x1, 8, 4), T2);
-        icon(1, slot(x0, x1, 8, 2), T2 + 28.0f);
-        icon(0, slot(x0, x1, 8, 3), T2 + 28.0f);
-        icon(6, slot(x0, x1, 8, 4), T2 + 28.0f);
-        group("SHAPE", slot(x0, x1, 8, 2) - 20.0f, slot(x0, x1, 8, 4) + 20.0f, T2);
-        knob(P(P_B_PW), "PULSE WIDTH", slot(x0, x1, 8, 5), T2);
-        toggle(P_B_LO, "LO FREQ", slot(x0, x1, 8, 6), T2);
-        toggle(P_B_KEY, "KEYBOARD", slot(x0, x1, 8, 7), T2);
+        frame(M0, OB1, T2, FH, "OSCILLATOR B");
+        auto c = centres(M0, OB1, {72, 66, 56, 62, 56, 80, 60, 66});
+        knob(P(P_B_FREQ), "FREQUENCY", c[0], T2);
+        knob(P(P_B_FINE), "FINE", c[1], T2);
+        toggle(P_B_SAW, "SAW", c[2], T2);
+        toggle(P_B_TRI, "TRIANGLE", c[3], T2);
+        toggle(P_B_PULSE, "PULSE", c[4], T2);
+        icon(1, c[2], T2 + 28.0f);
+        icon(0, c[3], T2 + 28.0f);
+        icon(6, c[4], T2 + 28.0f);
+        group("SHAPE", c[2] - 20.0f, c[4] + 20.0f, T2);
+        knob(P(P_B_PW), "PULSE WIDTH", c[5], T2);
+        toggle(P_B_LO, "LO FREQ", c[6], T2);
+        toggle(P_B_KEY, "KEYBOARD", c[7], T2);
     }
-    knob(P(P_VINTAGE), "VINTAGE", 924.0f, T2);
+    knob(P(P_VINTAGE), "VINTAGE", (OB1 + M1) * 0.5f + 8.0f, T2);   /* (between OSCILLATOR B and the filter, as on the hardware) */
     {
-        const float x0 = 1388.0f, x1 = 1700.0f;
-        frame(x0, x1, T2, FH, "AMPLIFIER");
+        frame(R0, R1, T2, FH, "AMPLIFIER");
+        auto c = centres(R0, R1, {72, 72, 72, 72});
         const char *N[4] = {"ATTACK", "DECAY", "SUSTAIN", "RELEASE"};
         for (int i = 0; i < 4; i++)
-            knob(P(P_AA + i), N[i], slot(x0, x1, 4, i), T2);
+            knob(P(P_AA + i), N[i], c[(size_t)i], T2);
     }
 
     /* ---- row 3: WHEEL-MOD, GLIDE / UNISON, PROGRAMMER, RELEASE / TUNE / VOLUME */
     {
-        const float x0 = 60.0f, x1 = 392.0f;
-        frame(x0, x1, T3, FH, "WHEEL-MOD");
-        float kx = 106.0f;
-        knob(P(P_WM_MIX), "SOURCE MIX", kx, T3);
-        legend("LFO", kx - 31.0f, T3 + CY + 27.0f, 22.0f, 8.5f);   /* (the scale's two ends) */
-        legend("NOISE", kx + 35.0f, T3 + CY + 27.0f, 32.0f, 8.5f);
+        frame(L0, L1, T3, FH, "WHEEL-MOD");
+        auto c = centres(L0, L1, {84, 55, 55, 55, 55, 55});
+        knob(P(P_WM_MIX), "SOURCE MIX", c[0], T3);
+        legend("LFO", c[0] - 31.0f, T3 + CY + 27.0f, 22.0f, 8.5f);   /* (the scale's two ends) */
+        legend("NOISE", c[0] + 35.0f, T3 + CY + 27.0f, 32.0f, 8.5f);
         const int D[5] = {P_WM_FREQA, P_WM_FREQB, P_WM_PWA, P_WM_PWB, P_WM_FILT};
         const char *N[5] = {"FREQ A", "FREQ B", "PW A", "PW B", "FILTER"};
         for (int i = 0; i < 5; i++)
-            toggle(D[i], N[i], slot(156.0f, x1, 5, i), T3);
-        group("DESTINATION", slot(156.0f, x1, 5, 0) - 20.0f, slot(156.0f, x1, 5, 4) + 20.0f, T3);
+            toggle(D[i], N[i], c[(size_t)i + 1], T3);
+        group("DESTINATION", c[1] - 20.0f, c[5] + 20.0f, T3);
     }
     {
-        const float x0 = 408.0f, x1 = 748.0f;
-        frame(x0, x1, T3, FH, "GLIDE / UNISON");
-        knob(P(P_GLIDE), "GLIDE", slot(x0, x1, 6, 0), T3);
+        frame(M0, GU1, T3, FH, "GLIDE / UNISON");
+        auto c = centres(M0, GU1, {72, 58, 60, 60, 60, 60});
+        knob(P(P_GLIDE), "GLIDE", c[0], T3);
         button([this, part] {
                    const int pt = part(), held = proc.keysHeld.load();
                    if (held >= 1) {                     /* keys held: CHORD MEMORY (one key: cleared), unison on */
@@ -687,41 +703,42 @@ void Panel::build()
                    } else
                        proc.setValue(pt, P_UNISON, proc.value(pt, P_UNISON) ? 0 : 1);
                },
-               [this, part] { return proc.value(part(), P_UNISON) != 0; }, "UNISON", slot(x0, x1, 6, 1), T3, P(P_UNISON));
-        knob(P(P_UNI_VOICES), "VOICES", slot(x0, x1, 6, 2), T3, true);
-        knob(P(P_UNI_DETUNE), "DETUNE", slot(x0, x1, 6, 3), T3, true);
-        knob(P(P_KEYPRI), "KEY", slot(x0, x1, 6, 4), T3, true);
-        knob(Gp(G_SPREAD), "SPREAD", slot(x0, x1, 6, 5), T3, true);
+               [this, part] { return proc.value(part(), P_UNISON) != 0; }, "UNISON", c[1], T3, P(P_UNISON));
+        knob(P(P_UNI_VOICES), "VOICES", c[2], T3, true);
+        knob(P(P_UNI_DETUNE), "DETUNE", c[3], T3, true);
+        knob(P(P_KEYPRI), "KEY", c[4], T3, true);
+        knob(Gp(G_SPREAD), "SPREAD", c[5], T3, true);
     }
     {
-        const float x0 = 764.0f, x1 = 1478.0f;
-        frame(x0, x1, T3, FH, "PROGRAMMER");
-        button([this] { stepProgram(-1); }, [] { return false; }, "PREV", 800.0f, T3);
-        button([this] { stepProgram(1); }, [] { return false; }, "NEXT", 846.0f, T3);
+        frame(PG0, PG1, T3, FH, "PROGRAMMER");
+        auto c = centres(PG0, PG1, {58, 58, 100, 210, 60, 60, 80, 90});
+        button([this] { stepProgram(-1); }, [] { return false; }, "PREV", c[0], T3);
+        button([this] { stepProgram(1); }, [] { return false; }, "NEXT", c[1], T3);
         auto *s = add<Seg>(*this);
-        s->setBounds(juce::Rectangle<float>(86.0f, 40.0f).withCentre({918.0f, T3 + CY}).toNearestInt());
-        legend("PROGRAM", 918.0f, T3 + 94.0f);
+        s->setBounds(juce::Rectangle<float>(86.0f, 40.0f).withCentre({c[2], T3 + CY}).toNearestInt());
+        legend("PROGRAM", c[2], T3 + 94.0f);
         auto *n = add<NameBox>(*this);
-        n->setBounds(juce::Rectangle<float>(976.0f, T3 + CY - 24.0f, 194.0f, 48.0f).toNearestInt());
-        legend("NAME", 1073.0f, T3 + 94.0f);
-        button([this] { writeDialog(); }, [] { return false; }, "WRITE", 1202.0f, T3);
-        knob(P(P_BEND), "BEND", 1258.0f, T3, true);
+        n->setBounds(juce::Rectangle<float>(198.0f, 48.0f).withCentre({c[3], T3 + CY}).toNearestInt());
+        legend("NAME", c[3], T3 + 94.0f);
+        button([this] { writeDialog(); }, [] { return false; }, "WRITE", c[4], T3);
+        knob(P(P_BEND), "BEND", c[5], T3, true);
         auto cyc = [this, part](int a, int b) {          /* off, a, b, both */
             int st = (proc.value(part(), a) ? 1 : 0) | (proc.value(part(), b) ? 2 : 0);
             st = (st + 1) & 3;
             proc.setValue(part(), a, st & 1);
             proc.setValue(part(), b, (st >> 1) & 1);
         };
-        button([cyc] { cyc(P_VEL_FILT, P_VEL_AMP); }, [] { return false; }, "VELOCITY", 1330.0f, T3, P(P_VEL_FILT));
-        leds(1330.0f, T3, {{"FILT", [this, part] { return proc.value(part(), P_VEL_FILT) != 0; }}, {"AMP", [this, part] { return proc.value(part(), P_VEL_AMP) != 0; }}});
-        button([cyc] { cyc(P_AT_FILT, P_AT_LFO); }, [] { return false; }, "AFTERTOUCH", 1412.0f, T3, P(P_AT_FILT));
-        leds(1412.0f, T3, {{"FILT", [this, part] { return proc.value(part(), P_AT_FILT) != 0; }}, {"LFO", [this, part] { return proc.value(part(), P_AT_LFO) != 0; }}});
+        button([cyc] { cyc(P_VEL_FILT, P_VEL_AMP); }, [] { return false; }, "VELOCITY", c[6], T3, P(P_VEL_FILT));
+        leds(c[6], T3, {{"FILT", [this, part] { return proc.value(part(), P_VEL_FILT) != 0; }}, {"AMP", [this, part] { return proc.value(part(), P_VEL_AMP) != 0; }}});
+        button([cyc] { cyc(P_AT_FILT, P_AT_LFO); }, [] { return false; }, "AFTERTOUCH", c[7], T3, P(P_AT_FILT));
+        leds(c[7], T3, {{"FILT", [this, part] { return proc.value(part(), P_AT_FILT) != 0; }}, {"LFO", [this, part] { return proc.value(part(), P_AT_LFO) != 0; }}});
     }
-    {
+    {   /* unframed, at the right: as the hardware's RELEASE / VOLUME corner */
+        auto c = centres(PG1 + 4.0f, R1, {58, 76, 72});
         button([this] { proc.setGlobal(G_RELEASE, proc.gvalue(G_RELEASE) ? 0 : 1); }, [this] { return proc.gvalue(G_RELEASE) != 0; },
-               "RELEASE", 1520.0f, T3, Gp(G_RELEASE));
-        knob(Gp(G_TUNE), "MASTER TUNE", 1590.0f, T3, true);
-        knob(Gp(G_VOLUME), "VOLUME", 1660.0f, T3);
+               "RELEASE", c[0], T3, Gp(G_RELEASE));
+        knob(Gp(G_TUNE), "MASTER TUNE", c[1], T3, true);
+        knob(Gp(G_VOLUME), "VOLUME", c[2], T3);
     }
 }
 
@@ -746,6 +763,12 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         sheen = makeSheen(W, H, d);
     }
     g.drawImage(sheen, juce::Rectangle<float>(0.0f, 0.0f, (float)W, (float)H), juce::RectanglePlacement::stretchToFit);
+    /* the knobs (REEVES'): their bodies over the reflection - it lies in the panel's coat, not on them - each its own,
+       with its shadow, all lit alike */
+    int seed = 1;
+    for (auto *c : getChildren())
+        if (dynamic_cast<Knob *>(c) != nullptr)
+            rvart::knobBody(g, Knob::capOf(c->getBounds().toFloat()), seed++, rvart::BLACK);
 }
 
 void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
@@ -795,18 +818,13 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         }
         drawLegend(g, l.text, bracket ? l.r.translated(0.0f, -2.0f) : l.r, l.size);
     }
-    /* the knobs (REEVES'): their scales printed, their bodies rendered with their shadows on the sheet, each its own */
-    int seed = 1;
-    for (auto *c : getChildren())
-        if (auto *kn = dynamic_cast<Knob *>(c)) {
-            auto b = c->getBounds().toFloat();
-            drawReevesScale(g, b, kn->isBipolar());
-            rvart::knobBody(g, Knob::capOf(b), seed++, rvart::BLACK);
-        }
+    for (auto *c : getChildren())   /* the knobs' scales: printed on the panel */
+        if (auto *kn = dynamic_cast<Knob *>(c))
+            drawReevesScale(g, c->getBounds().toFloat(), kn->isBipolar());
     /* the bottom strip: the name on its sticker, the maker's tag */
     drawSticker(g, {72.0f, 470.0f, 232.0f, 46.0f}, "PROBLEM 10", 1010);
     drawLegend(g, "POLYPHONIC SYNTHESIZER", {316.0f, 484.0f, 230.0f, 18.0f}, 10.0f, Justification::centredLeft, col::dim);
-    drawTag(g, {1556.0f, 482.0f, 140.0f, 28.0f});
+    drawTag(g, {(float)W - 204.0f, 482.0f, 140.0f, 28.0f});
 }
 
 void Panel::paint(juce::Graphics &g)

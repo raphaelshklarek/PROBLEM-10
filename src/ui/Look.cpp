@@ -1371,7 +1371,7 @@ void drawWood(juce::Graphics &g, juce::Rectangle<float> r, float sc, int seed, b
                 float figure = 0.5f + 0.5f * std::sin(v * 0.006f + u * 0.02f + ph3);
                 float base = 0.27f + 0.08f * figure - 0.09f * grain - 0.03f * fine - 0.12f * pore[(size_t)(y * w + x)];
                 /* the oil: a broad lift toward the lamp (upper left of the whole panel) */
-                float lx = (r.getX() + (float)x / d) / 1760.0f, ly = (r.getY() + (float)y / d) / 560.0f;
+                float lx = (r.getX() + (float)x / d) / 1960.0f, ly = (r.getY() + (float)y / d) / 560.0f;
                 float lift = 0.05f * jmax(0.0f, 1.0f - (lx * 0.8f + ly * 0.9f));
                 float R = jlimit(0.0f, 1.0f, (base + lift) * 1.32f), G = jlimit(0.0f, 1.0f, (base + lift) * 0.86f),
                       B = jlimit(0.0f, 1.0f, (base + lift) * 0.55f);

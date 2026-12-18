@@ -1,18 +1,30 @@
 # HANDOFF – PROBLEM 10
 
-## Stand (18.12.2026)
-- Repo angelegt, Abläufe (build, automerge, auto-release, strip-standalone) auf `main`, VERSION 0.0.0 (Platzhalter).
-- Basis für Code und GUI: F1VE (swtdr34mz-afk/FAKE5) – Take-5-Engine ist der nächste Verwandte.
-- Referenz: Prophet-10 Rev4 User's Guide v1.0 (Okt. 2020), Panel-Foto top-down (musictech).
+## Stand (18.12.2026, Branch `p10/first-version`, Draft-PR mit Label `hold`)
+- Entscheidungen Tom: Look **nah am Original, Leuchtfarbe Bernstein** (schwarzer Pulverlack, dunkles Nussholz,
+  Original-Anordnung des Prophet-10-Panels); Stimmen **5/10 + LAYER/SPLIT** (Split Standard C3).
+- Fertig: Engine (`dsp/`), Parameter beider Parts + global, Processor (Programme, MIDI, MPE, MIDI Learn, State),
+  Init + 3 SIGNATURE (Poly, Pad, Bass), CMake, Workflows (Tests ohne JUCE). Linux-Build lokal grün, Engine-Tests grün.
+- Noch **Platzhalter-Editor** (GenericAudioProcessorEditor) – so nie releasen.
 
-## Plan
-- Engine: 2 VCOs (A: Saw/Pulse/PW/Sync; B: Saw/Tri/Pulse/PW/Fine/LO FREQ/KEYBD), Mixer A/B/Noise, 4-Pol-LP mit
-  Umschalter REV 1/2 (SSM-Charakter) / REV 3 (CEM-Charakter, ändert auch die Hüllkurvenform), Keyboard Off/Half/Full,
-  Filter-/Amp-ADSR, POLY MOD (Filt Env, Osc B → Freq A, PW A, Filter), LFO (Saw/Tri/Square, Initial Amount),
-  WHEEL MOD (LFO↔Noise → Freq A/B, PW A/B, Filter), Glide (poly), Unison (Stimmenzahl, Detune, Chord Memory,
-  Key Priority), VINTAGE 1–4, Velocity Filt/Amp, Aftertouch Filt/LFO, Release-Schalter, Bend-Range 1–12.
-- VOICES 5 / 10; bei 10: SINGLE / LAYER / SPLIT (zwei Programme à 5 Stimmen, Split Standard C3).
-- Klangreferenz: Jonathan C nimmt seinen Prophet-10 mit C0PYC4T auf.
+## Engine kurz
+- Osc A: Saw/Pulse/PW/Sync (an B); Osc B: Saw/Tri/Pulse/PW/Fine/LO FREQ/KEYBD; Mixer A/B/Noise.
+- Filter REV 1/2 (SSM: runder, mehr Bass, Hüllkurven 15 % schneller, geradere Attack) / REV 3 (Curtis: Bass dünnt mit
+  Resonanz). Beide schwingen bei voller Resonanz selbst. KBD Off/Half/Full.
+- POLY-MOD (Filt Env, Osc B → Freq A exp. FM, PW A, Filter), LFO (Saw/Tri/Sqr kombinierbar, 0.022–500 Hz, Init Amt),
+  WHEEL-MOD (LFO↔Noise → Freq A/B, PW A/B, Filter), Glide, Unison (Stimmen, Detune 0–8, Key Priority, Chord Memory),
+  VINTAGE 4.0–1.0, Vel/AT, Bend 1–12, Release-Schalter global, Voice Spread.
+- Pools: 5 Stimmen = Part A 0–4; 10 SINGLE = 0–9; LAYER/SPLIT = A 0–4, B 5–9.
+- Host-IDs: Part A = PARAMS-ids, Part B = "B_" + id, global = GLOBALS-ids. Nie mehr ändern nach Release.
 
-## Nächster Schritt
-- Look mit Tom festlegen (Vorschau), dann Arbeits-Branch `p10/first-version` von `main`.
+## Nächster Schritt: GUI (Standard-Skill lesen, Abschnitt 2/2a!)
+- Materialien aus FRANZBÄR `src/Art.cpp` + F1VE `src/ui/Look.cpp` (drawButton, Wear, Sheen, Oled) übernehmen.
+- Anordnung wie Foto (musictech top-down): links POLY-MOD / LFO / WHEEL-MOD gestapelt; Mitte OSC A über OSC B,
+  darunter GLIDE + UNISON, VINTAGE neben OSC B; MIXER oben; FILTER (REV-Taste, Cutoff, Reso, Env Amt, KBD) mit
+  Filter-ADSR darunter; rechts MASTER TUNE / A-440 / VELOCITY / AFTERTOUCH, AMPLIFIER-ADSR; unten PROGRAMMER-Leiste
+  (Preset, Record, Factory, Group, Bank, 3-stellige LED-Anzeige, 1–8, Globals) → bei uns: Programm-Dropdown/Vor/Zurück,
+  WRITE, VOICES 5/10, MODE SINGLE/LAYER/SPLIT, EDIT A/B, SPLIT-Punkt; RELEASE, VOLUME. Nussholz-Seiten, kein Keyboard.
+- Kleine schwarze Sequential-Tasten mit LED in der Taste (Bernstein), Pointer-Knöpfe mit Skala.
+- ?-Knopf + Tooltips (SwtdHelp), Ko-fi-Knopf, Section Zoom, Fenstergröße, Rechtsklick-Host-Menü/MIDI Learn,
+  Welcome-Card, Manual (Homepage `tools/manuals/content.py`), Homepage-Karte.
+- Klangreferenz: Jonathan C nimmt seinen Prophet-10 mit C0PYC4T auf → Hüllkurven/Filter danach kalibrieren.

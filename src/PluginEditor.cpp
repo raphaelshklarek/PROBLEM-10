@@ -4,6 +4,7 @@
 #include "SwtdMidiLearn.h"
 #include "WindowSize.h"
 #include "ui/Render.h"
+#include "ui/LcdFont.h"
 
 using namespace p10ui;
 using namespace p10;
@@ -310,16 +311,42 @@ public:
             g.setGradientFill(gl);
             g.fillRoundedRectangle(r.reduced(2.0f), 3.0f);
         }
-        auto in = r.reduced(10.0f, 5.0f);
-        auto top = in.removeFromTop(in.getHeight() * 0.58f);
-        auto fBig = font(Face::mono, top.getHeight() * 0.82f), fSmall = font(Face::mono, in.getHeight() * 0.82f);
-        for (int pass = 0; pass < 2; pass++) {   /* (the glow, then the light itself) */
-            g.setColour(pass ? col::oled : col::oled.withAlpha(0.22f));
-            g.setFont(fBig);
-            g.drawFittedText(line1, top.translated(0.0f, pass ? 0.0f : 0.6f).toNearestInt(), Justification::centredLeft, 1, 0.8f);
-            g.setColour(pass ? col::oledDim.brighter(0.5f) : col::oledDim.withAlpha(0.3f));
-            g.setFont(fSmall);
-            g.drawFittedText(line2, in.toNearestInt(), Justification::centredLeft, 1, 0.8f);
+        /* a 2 x 20 character LCD of the time: 5x8 dot cells, the unlit dots faintly there, no dot quite like its neighbour */
+        const int COLS = 20, ROWS = 2;
+        auto in = r.reduced(9.0f, 6.0f);
+        float px = in.getWidth() / (COLS * 6.0f - 1.0f), py = in.getHeight() / (ROWS * 9.0f - 1.0f);
+        float pitch = jmin(px, py);
+        float x0 = in.getX() + (in.getWidth() - pitch * (COLS * 6.0f - 1.0f)) * 0.5f;
+        float y0 = in.getY() + (in.getHeight() - pitch * (ROWS * 9.0f - 1.0f)) * 0.5f;
+        const float dot = pitch * 0.82f;
+        auto hash = [](uint32_t v) { v ^= v >> 13; v *= 0x5bd1e995u; v ^= v >> 15; return (float)(v & 1023u) / 1023.0f; };
+        for (int row = 0; row < ROWS; row++) {
+            String t = row == 0 ? line1 : line2;
+            for (int cc = 0; cc < COLS; cc++) {
+                juce_wchar ch = cc < t.length() ? t[cc] : ' ';
+                if (ch == 0x2026) ch = '.';
+                const uint8_t *gl = (ch >= 32 && ch <= 126) ? lcd::FONT[ch - 32] : lcd::FONT[0];
+                float cellBright = (row == 0 ? 1.0f : 0.78f) * (0.86f + 0.14f * hash((uint32_t)(row * 97 + cc * 31 + 7)));
+                for (int x = 0; x < 5; x++)
+                    for (int y = 0; y < 8; y++) {
+                        bool on = (gl[x] >> y) & 1;
+                        uint32_t id = (uint32_t)((row * COLS + cc) * 64 + x * 8 + y);
+                        float h1 = hash(id * 2654435761u), h2 = hash(id * 40503u + 17u);
+                        auto d = Rectangle<float>(dot * (0.9f + 0.14f * h2), dot * (0.9f + 0.14f * h1))
+                                     .withCentre({x0 + ((float)(cc * 6 + x) + 0.5f) * pitch + (h1 - 0.5f) * pitch * 0.12f,
+                                                  y0 + ((float)(row * 9 + y) + 0.5f) * pitch + (h2 - 0.5f) * pitch * 0.12f});
+                        if (on) {
+                            float lv = cellBright * (0.72f + 0.28f * h1);
+                            g.setColour(col::oled.withAlpha(0.20f * lv));          /* the light bleeding into the glass */
+                            g.fillEllipse(d.expanded(pitch * 0.45f));
+                            g.setColour(col::oled.withMultipliedBrightness(0.80f + 0.20f * lv).withAlpha(0.55f + 0.45f * lv));
+                            g.fillRoundedRectangle(d, dot * 0.28f);
+                        } else {
+                            g.setColour(col::oled.withAlpha(0.035f + 0.03f * h1));  /* the dead dots, just there */
+                            g.fillRoundedRectangle(d, dot * 0.28f);
+                        }
+                    }
+            }
         }
         glassOver(g, r);
     }
@@ -428,17 +455,20 @@ juce::String Panel::nameLine() const
 juce::String Panel::infoLine() const
 {
     const int v = proc.gvalue(G_VOICES), m = proc.gvalue(G_MODE);
-    juce::String s = v ? "10 VOICES" : "5 VOICES";
-    if (v && m != MO_SINGLE) {
-        s << (m == MO_LAYER ? "  LAYER" : "  SPLIT");
+    /* (a 20-character line, like the LCDs of the time: short words, the B program's name fills the rest) */
+    juce::String s = v ? "10V" : "5 VOICES";
+    if (!v || m == MO_SINGLE)
+        return v ? "10 VOICES" : s;
+    {
+        s << (m == MO_LAYER ? " LAYER" : " SPLIT");
         if (m == MO_SPLIT) {
             char t[8];
             valueText(GLOBALS[G_SPLIT], proc.gvalue(G_SPLIT), t, sizeof t);
             s << " " << t;
         }
-        s << "  B: " << proc.programName(1);
+        s << " B:" << proc.programName(1);
     }
-    return s;
+    return s.substring(0, 20);
 }
 
 void Panel::stepProgram(int d)

@@ -612,21 +612,26 @@ void drawSevenSeg(juce::Graphics &g, juce::Rectangle<float> r, const juce::Strin
             m = 0x40;
         else if (ch == 'b')
             m = 0x7c;
-        float x0 = in.getX() + dw * (float)k + (dw - w) * 0.3f, y0 = in.getY();
+        /* an old LED display: no digit sits quite straight, no segment burns quite as bright as the others */
+        auto hs = [](uint32_t v) { v ^= v >> 13; v *= 0x5bd1e995u; v ^= v >> 15; return (float)(v & 1023u) / 1023.0f; };
+        float jx = (hs((uint32_t)k * 911u + 3u) - 0.5f) * dw * 0.09f, jy = (hs((uint32_t)k * 577u + 11u) - 0.5f) * h * 0.07f;
+        float x0 = in.getX() + dw * (float)k + (dw - w) * 0.3f + jx, y0 = in.getY() + jy;
         auto seg = [&](int i, float ax, float ay, float bx, float by) {
             bool on = (m >> i) & 1;
+            float lv = (0.62f + 0.38f * hs((uint32_t)k * 7919u + 23u)) * (0.38f + 0.62f * hs((uint32_t)(k * 16 + i) * 2654435761u));
+            float tw = t * (0.86f + 0.22f * hs((uint32_t)(k * 16 + i) * 40503u + 5u));
             Path p;
-            float sl = 0.08f;
+            float sl = 0.08f + (hs((uint32_t)k * 131u + 1u) - 0.5f) * 0.07f;
             Point<float> a(x0 + ax * w - ay * h * sl + h * sl, y0 + ay * h), b(x0 + bx * w - by * h * sl + h * sl, y0 + by * h);
             p.startNewSubPath(a);
             p.lineTo(b);
-            g.setColour(on ? Colour(0xffffa020) : Colour(0xff2a1605));
-            g.strokePath(p, PathStrokeType(t, PathStrokeType::mitered, PathStrokeType::rounded));
+            g.setColour(on ? Colour(0xffe08010).interpolatedWith(Colour(0xffffa020), lv) : Colour(0xff2a1605).withMultipliedBrightness(0.8f + 0.4f * lv));
+            g.strokePath(p, PathStrokeType(tw, PathStrokeType::mitered, PathStrokeType::rounded));
             if (on) {
-                g.setColour(Colour(0x60ffb040));
-                g.strokePath(p, PathStrokeType(t * 2.2f, PathStrokeType::mitered, PathStrokeType::rounded));
-                g.setColour(Colour(0xffffd070));
-                g.strokePath(p, PathStrokeType(t * 0.45f, PathStrokeType::mitered, PathStrokeType::rounded));
+                g.setColour(Colour(0xffffb040).withAlpha(0.10f + 0.28f * lv * lv));
+                g.strokePath(p, PathStrokeType(tw * 2.2f, PathStrokeType::mitered, PathStrokeType::rounded));
+                g.setColour(Colour(0xffffd070).withAlpha(0.35f + 0.65f * lv * lv));
+                g.strokePath(p, PathStrokeType(tw * (0.25f + 0.3f * lv), PathStrokeType::mitered, PathStrokeType::rounded));
             }
         };
         const float e = 0.1f;

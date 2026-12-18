@@ -271,6 +271,34 @@ int main()
         r.go(2.0f);
         CHECK(r.e->voicesSounding() == 0, "hanging voices: %d", r.e->voicesSounding());
     }
+    { /* reported: notes click at their start, more with the filter open. A note from silence and a note
+         retriggered in its release start without a corner: the high band of the first 5 ms stays below
+         that of the sounding note */
+        auto hb = [](const std::vector<float> &x, size_t a, size_t n) {
+            double m = 0;
+            for (size_t i = a + 4; i < a + n; i++)
+                m = std::max(m, std::fabs((double)x[i] - 4 * x[i - 1] + 6 * x[i - 2] - 4 * x[i - 3] + x[i - 4]));
+            return m;
+        };
+        for (int cut : {80, 100, 127}) {
+            Run r;
+            makeFactory();
+            r.e->setProgram(0, FACTORY[0]);
+            r.e->setParam(0, P_CUTOFF, cut);
+            r.e->setParam(0, P_AA, 0);
+            r.go(1.5f);
+            r.e->noteOn(48, 0.9f);
+            r.go(0.3f);
+            double on = hb(r.L, 0, 240), steady = hb(r.L, 4800, 4800);
+            r.e->noteOff(48);
+            r.go(0.05f);
+            r.e->noteOn(48, 0.9f);
+            r.go(0.1f);
+            double re = hb(r.L, 0, 240);
+            CHECK(on < 0.002 && on < steady + 1e-4, "cutoff %d: click at the start %.4f (note %.4f)", cut, on, steady);
+            CHECK(re < steady + 2e-4, "cutoff %d: click on retrigger %.4f (note %.4f)", cut, re, steady);
+        }
+    }
     { /* nothing plays: nothing to do */
         Run r;
         CHECK(r.go(0.5f) == 0.0f, "silence not silent");

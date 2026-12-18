@@ -5,8 +5,8 @@
   Original-Anordnung des Prophet-10-Panels); Stimmen **5/10 + LAYER/SPLIT** (Split Standard C3).
 - Fertig: Engine (`dsp/`), Parameter beider Parts + global, Processor (Programme, MIDI, MPE, MIDI Learn, State),
   Init + 3 SIGNATURE (Poly, Pad, Bass), CMake, Workflows (Tests ohne JUCE). Linux-Build lokal grün, Engine-Tests grün.
-- **Panel steht** (18.12., Bild `docs/panel.png`): schwarzer Pulverlack, Nussholz rundum, Bernstein, Knöpfe = F1VE-Foto
-  mit schwarzer Kappe (`res/knob-p10.png`, Skript-Idee: Kappe abdunkeln), Sticker „PROBLEM 10“ unten links, Tag unten
+- **Panel steht** (18.12., Bild `docs/panel.png`): schwarzer Pulverlack, Nussholz rundum, Bernstein, Knöpfe **von REEVES**
+  (Toms Wunsch: `src/ui/Render.cpp` rvart::knobBody/knobPointer, Skala drawReevesScale; Körper im Hintergrundbild), Sticker „PROBLEM 10“ unten links, Tag unten
   rechts, ? + Ko-fi Mitte unten. Screenshot-Tool: `-DPROBLEM10_SNAPSHOT=ON`, `Problem10Shot out.png 1 [x y w h zoom.png]`.
 
 ## Engine kurz

@@ -4,6 +4,7 @@
 #include <vector>
 #include "Look.h"
 #include "BinaryData.h"
+#include "Render.h"
 #include <map>
 
 namespace p10ui
@@ -36,6 +37,7 @@ UiResources::~UiResources()
      * host unloads the plugin: on Windows that runs under the loader's lock) */
     delete store;
     store = nullptr;
+    rvart::releaseRendered();   /* (REEVES' rendered knobs) */
     juce::Typeface::clearTypefaceCache();
     juce::ImageCache::releaseUnusedImages();
 }
@@ -1470,6 +1472,27 @@ void drawSticker(juce::Graphics &g, juce::Rectangle<float> r, const juce::String
         float y = top ? (rnd.nextBool() ? r.getY() : r.getBottom()) + (rnd.nextFloat() - 0.5f) * 2.0f : r.getY() + t * r.getHeight();
         g.setColour(Colour(0xffbdb6a8).withAlpha(0.25f + 0.35f * rnd.nextFloat()));
         g.fillEllipse(x, y, 0.8f + rnd.nextFloat(), 0.8f + rnd.nextFloat());
+    }
+}
+
+/* REEVES' knob scale: thin, long printed lines from under the cap outward; '-' and '+' at the ends of a bipolar one */
+void drawReevesScale(juce::Graphics &g, juce::Rectangle<float> r, bool bipolar)
+{
+    using namespace juce;
+    const float d = jmin(r.getWidth(), r.getHeight()), R = d * 0.5f;
+    const Point<float> c = r.getCentre();
+    const float a0 = -2.4f, a1 = 2.4f;
+    g.setColour(col::legend);
+    for (int i = 0; i <= 10; i++) {
+        float a = a0 + (a1 - a0) * (float)i / 10.0f;
+        g.drawLine(Line<float>(c.getPointOnCircumference(R * 0.42f, a), c.getPointOnCircumference(R * (i == 5 && bipolar ? 0.95f : 0.91f), a)),
+                   jmax(1.0f, d * 0.024f));
+    }
+    if (bipolar) {
+        g.setFont(font(Face::title, jmax(8.0f, d * 0.2f)));
+        auto pm = c.getPointOnCircumference(R * 0.9f, a0 - 0.42f), pp = c.getPointOnCircumference(R * 0.9f, a1 + 0.42f);
+        g.drawText("-", Rectangle<float>(12.0f, 12.0f).withCentre(pm), Justification::centred, false);
+        g.drawText("+", Rectangle<float>(12.0f, 12.0f).withCentre(pp), Justification::centred, false);
     }
 }
 } // namespace p10ui

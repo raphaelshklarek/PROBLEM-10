@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "SwtdMidiLearn.h"
 #include "WindowSize.h"
+#include "ui/Render.h"
 
 using namespace p10ui;
 using namespace p10;
@@ -35,49 +36,29 @@ public:
     using Target = std::function<juce::RangedAudioParameter *()>;
     Knob(Panel &p, Target t, juce::String lbl) : panel(p), target(std::move(t)), label(std::move(lbl)) {}
 
+    /* its scale and its body are printed and rendered with the panel (REEVES' knob: its shadow falls past its bounds);
+       here only its line */
     void paint(juce::Graphics &g) override
     {
-        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        auto r = getLocalBounds().toFloat();
-        if (body.isNull() || sc != bodyScale || bodyKind != shownKind) {
-            bodyScale = sc;
-            bodyKind = shownKind;
-            auto mk = [&](juce::Image &im) {
-                im = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(r.getWidth() * sc)), juce::jmax(1, (int)std::ceil(r.getHeight() * sc)), true);
-                auto gg = std::make_unique<juce::Graphics>(im);
-                gg->addTransform(juce::AffineTransform::scale(sc));
-                return gg;
-            };
-            { auto bg = mk(body); drawKnob(*bg, r, shownKind, true, false); }
-            { auto wg = mk(wear); drawKnobWear(*wg, r, shownKind, getX() * 31 + getY() * 17); }
-            {
-                auto lg = mk(light);
-                if (auto *pa = getParentComponent())
-                    drawKnobLight(*lg, r, shownKind, (float)getBounds().getCentreX() / (float)juce::jmax(1, pa->getWidth()),
-                                  (float)getBounds().getCentreY() / (float)juce::jmax(1, pa->getHeight()), getX() * 13 + getY() * 7);
-            }
-        }
-        g.drawImage(body, r, juce::RectanglePlacement::stretchToFit);
-        drawKnobTurning(g, r, shownKind, shownPos);   /* (the knob turns as a whole; the lamp's light stays) */
-        {
-            juce::Graphics::ScopedSaveState st(g);
-            auto cc = knobCentre(r, shownKind);
-            g.addTransform(juce::AffineTransform::rotation(knobTurn(shownPos, shownKind), cc.x, cc.y));
-            g.drawImage(wear, r, juce::RectanglePlacement::stretchToFit);
-        }
-        g.drawImage(light, r, juce::RectanglePlacement::stretchToFit);
-        drawKnobPointer(g, r, shownPos, shownKind);
+        rvart::knobPointer(g, capOf(getLocalBounds().toFloat()), juce::jlimit(0.0f, 1.0f, shownPos), 2.4f / juce::MathConstants<float>::pi,
+                           rvart::BLACK, 1 + getX() * 7 + getY() * 131);
+    }
+    static juce::Rectangle<float> capOf(juce::Rectangle<float> r)
+    {
+        float d = juce::jmin(r.getWidth(), r.getHeight()) * 0.70f;
+        return r.withSizeKeepingCentre(d, d);
+    }
+    bool isBipolar()
+    {
+        auto *ip = dynamic_cast<juce::AudioParameterInt *>(target());
+        return ip != nullptr && ip->getRange().getStart() < 0;
     }
     void poll() override
     {
         auto *p = target();
         float pos = p ? p->getValue() : 0.0f;
-        KnobKind k = KnobKind::pot;
-        if (auto *ip = dynamic_cast<juce::AudioParameterInt *>(p))
-            k = ip->getRange().getStart() < 0 ? KnobKind::bipolar : KnobKind::pot;
-        if (pos != shownPos || k != shownKind) {
+        if (pos != shownPos) {
             shownPos = pos;
-            shownKind = k;
             repaint();
         }
     }
@@ -162,10 +143,8 @@ private:
     Panel &panel;
     Target target;
     juce::String label;
-    KnobKind shownKind = KnobKind::pot, bodyKind = KnobKind::pot;
-    float shownPos = -1.0f, startY = 0.0f, bodyScale = 0.0f, startV = 0.0f;
+    float shownPos = -1.0f, startY = 0.0f, startV = 0.0f;
     bool rightClick = false;
-    juce::Image body, wear, light;
 };
 
 /* ------------------------------------------------------------------------------ a button --- */
@@ -685,15 +664,15 @@ void Panel::build()
     {
         const float x0 = 60.0f, x1 = 392.0f;
         frame(x0, x1, T3, FH, "WHEEL-MOD");
-        float kx = 98.0f;
+        float kx = 106.0f;
         knob(P(P_WM_MIX), "SOURCE MIX", kx, T3);
-        legend("LFO", kx - 40.0f, T3 + CY + 22.0f, 24.0f, 8.5f);   /* (the scale's two ends) */
-        legend("NOISE", kx + 44.0f, T3 + CY + 22.0f, 34.0f, 8.5f);
+        legend("LFO", kx - 31.0f, T3 + CY + 27.0f, 22.0f, 8.5f);   /* (the scale's two ends) */
+        legend("NOISE", kx + 35.0f, T3 + CY + 27.0f, 32.0f, 8.5f);
         const int D[5] = {P_WM_FREQA, P_WM_FREQB, P_WM_PWA, P_WM_PWB, P_WM_FILT};
         const char *N[5] = {"FREQ A", "FREQ B", "PW A", "PW B", "FILTER"};
         for (int i = 0; i < 5; i++)
-            toggle(D[i], N[i], slot(142.0f, x1, 5, i), T3);
-        group("DESTINATION", slot(142.0f, x1, 5, 0) - 20.0f, slot(142.0f, x1, 5, 4) + 20.0f, T3);
+            toggle(D[i], N[i], slot(156.0f, x1, 5, i), T3);
+        group("DESTINATION", slot(156.0f, x1, 5, 0) - 20.0f, slot(156.0f, x1, 5, 4) + 20.0f, T3);
     }
     {
         const float x0 = 408.0f, x1 = 748.0f;
@@ -816,6 +795,14 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         }
         drawLegend(g, l.text, bracket ? l.r.translated(0.0f, -2.0f) : l.r, l.size);
     }
+    /* the knobs (REEVES'): their scales printed, their bodies rendered with their shadows on the sheet, each its own */
+    int seed = 1;
+    for (auto *c : getChildren())
+        if (auto *kn = dynamic_cast<Knob *>(c)) {
+            auto b = c->getBounds().toFloat();
+            drawReevesScale(g, b, kn->isBipolar());
+            rvart::knobBody(g, Knob::capOf(b), seed++, rvart::BLACK);
+        }
     /* the bottom strip: the name on its sticker, the maker's tag */
     drawSticker(g, {72.0f, 470.0f, 232.0f, 46.0f}, "PROBLEM 10", 1010);
     drawLegend(g, "POLYPHONIC SYNTHESIZER", {316.0f, 484.0f, 230.0f, 18.0f}, 10.0f, Justification::centredLeft, col::dim);

@@ -72,7 +72,7 @@ juce_add_binary_data(Problem10Data SOURCES
     res/swtdr34mz-tag.png
     res/knob-p10.png)
 
-set(P10_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
+set(P10_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp src/ui/Render.cpp dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
 target_sources(Problem10 PRIVATE ${P10_SOURCES})
 target_include_directories(Problem10 PRIVATE dsp src common)
 target_compile_definitions(Problem10 PUBLIC

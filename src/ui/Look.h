@@ -84,6 +84,8 @@ void drawLogo(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::
 /* the wave symbols the panel prints (0 triangle, 1 saw, 2 reverse saw, 3 square, 4 S&H; 5 sine, 6 pulse) */
 void drawWaveIcon(juce::Graphics &, juce::Rectangle<float> r, int shape, float thick = 1.3f);
 /* PROBLEM 10's own: walnut cheeks (oiled, the grain running along them), and the name as a worn vinyl sticker */
+/* REEVES' knob scale (its knobs: Render.h, rvart::knobBody / knobPointer) */
+void drawReevesScale(juce::Graphics &, juce::Rectangle<float> r, bool bipolar);
 void drawWood(juce::Graphics &, juce::Rectangle<float> r, float sc, int seed, bool vertical);
 void drawSticker(juce::Graphics &, juce::Rectangle<float> r, const juce::String &text, int seed);
 } // namespace p10ui

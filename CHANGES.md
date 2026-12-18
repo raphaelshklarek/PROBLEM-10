@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The name display is a dot-matrix LCD of the time, its dots a little uneven
+- The program number: digits a little crooked, segments not equally bright, like an old LED display
+
 ## 1.0
 - First version: a polysynth in the spirit of the Prophet-5 / Prophet-10
 - Two oscillators per voice (saw, pulse, triangle, sync, LO FREQ, keyboard off), Poly-Mod, LFO and Wheel-Mod

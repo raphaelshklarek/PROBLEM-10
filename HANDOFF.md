@@ -5,7 +5,9 @@
   Original-Anordnung des Prophet-10-Panels); Stimmen **5/10 + LAYER/SPLIT** (Split Standard C3).
 - Fertig: Engine (`dsp/`), Parameter beider Parts + global, Processor (Programme, MIDI, MPE, MIDI Learn, State),
   Init + 3 SIGNATURE (Poly, Pad, Bass), CMake, Workflows (Tests ohne JUCE). Linux-Build lokal grün, Engine-Tests grün.
-- Noch **Platzhalter-Editor** (GenericAudioProcessorEditor) – so nie releasen.
+- **Panel steht** (18.12., Bild `docs/panel.png`): schwarzer Pulverlack, Nussholz rundum, Bernstein, Knöpfe = F1VE-Foto
+  mit schwarzer Kappe (`res/knob-p10.png`, Skript-Idee: Kappe abdunkeln), Sticker „PROBLEM 10“ unten links, Tag unten
+  rechts, ? + Ko-fi Mitte unten. Screenshot-Tool: `-DPROBLEM10_SNAPSHOT=ON`, `Problem10Shot out.png 1 [x y w h zoom.png]`.
 
 ## Engine kurz
 - Osc A: Saw/Pulse/PW/Sync (an B); Osc B: Saw/Tri/Pulse/PW/Fine/LO FREQ/KEYBD; Mixer A/B/Noise.
@@ -17,7 +19,14 @@
 - Pools: 5 Stimmen = Part A 0–4; 10 SINGLE = 0–9; LAYER/SPLIT = A 0–4, B 5–9.
 - Host-IDs: Part A = PARAMS-ids, Part B = "B_" + id, global = GLOBALS-ids. Nie mehr ändern nach Release.
 
-## Nächster Schritt: GUI (Standard-Skill lesen, Abschnitt 2/2a!)
+## Offen vor dem ersten Release (PR #1 hat `hold`)
+- Toms Abnahme von Klang und Panel; danach `hold` weg, Label `mac`.
+- Manual auf der Homepage (`tools/manuals/content.py`, dann `tips.py problem10 src/TipsText.h`; ManualText.h/TipsText.h
+  sind bis dahin handgeschrieben), Homepage-Karte (Synths, „Polysynth in the spirit of the Sequential Prophet-5/-10: …“).
+- Mac-App-Icon (eigene Farbe, Kurzname ohne Vokale, z. B. PRBLM 10) wie bei den anderen Plugins.
+- pluginval/auval laufen nur in CI.
+
+## Alte Planung des Panels (erledigt)
 - Materialien aus FRANZBÄR `src/Art.cpp` + F1VE `src/ui/Look.cpp` (drawButton, Wear, Sheen, Oled) übernehmen.
 - Anordnung wie Foto (musictech top-down): links POLY-MOD / LFO / WHEEL-MOD gestapelt; Mitte OSC A über OSC B,
   darunter GLIDE + UNISON, VINTAGE neben OSC B; MIXER oben; FILTER (REV-Taste, Cutoff, Reso, Env Amt, KBD) mit

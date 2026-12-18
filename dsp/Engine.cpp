@@ -305,6 +305,8 @@ void Engine::startVoice(Voice &v, int key, int note, float vel, float det, bool 
     v.sus = false;
     v.age = ++ageN;
     v.starts++;
+    if (v.ae.v < 0.002f)
+        v.dk = 0.0f;
     if (retrig || v.ae.st == ES_IDLE || v.ae.st == ES_REL) {
         v.fe.st = ES_ATT;                        /* (from where it is: an analog envelope restarts from its level) */
         v.ae.st = ES_ATT;
@@ -447,6 +449,7 @@ void Engine::panic()
         v.smOk = false;
         v.fade = 1.0f;
         v.amp = 0.0f;
+        v.aes = 0.0f;
     }
     std::memset(outL, 0, sizeof outL);
     std::memset(outR, 0, sizeof outR);
@@ -621,6 +624,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     wb.wTri = Q[P_B_TRI] ? 1.0f : 0.0f;
     wb.wPul = Q[P_B_PULSE] ? 0.9f : 0.0f;
     const float steal = 1.0f / (0.0045f * sr);
+    const float dkStep = 1.0f / (0.003f * sr);
+    const float vcaK = 1.0f - std::exp(-1.0f / (0.0005f * sr));
     auto f4 = [&v, bassKeep](float x, float g, float k) {
         float fb = 0.5f * (v.f[3] + v.ffb);
         v.ffb = v.f[3];
@@ -648,12 +653,14 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
             } else if (em[i] == 1)
                 e.v += (et[i] - e.v) * ek[i];
         }
-        float ae = v.ae.v;
+        v.aes += (v.ae.v - v.aes) * vcaK;
+        float ae = v.aes;
         if (v.fade < 1.0f) {                     /* taken: out on a smooth curve, then the note it was taken for */
             v.fade -= steal;
             if (v.fade <= 0.0f) {
                 v.fade = 1.0f;
                 v.fe = v.ae = Env();
+                v.aes = 0.0f;
                 if (v.pend) {
                     v.pend = false;
                     startVoice(v, v.pkey, v.pnote, v.pvel, v.pdet, true);
@@ -665,6 +672,10 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
             }
             float f = v.fade;
             ae *= f * f * (3.0f - 2.0f * f);
+        }
+        if (v.dk < 1.0f) {                       /* from silence: a soft 3 ms start, whatever the oscillators stand on */
+            v.dk = std::min(v.dk + dkStep, 1.0f);
+            ae *= v.dk * v.dk * (3.0f - 2.0f * v.dk);
         }
         const float nz = rndF(v.seed);
         const float wm = wmSrc[s] * cur[SM_WMD];
@@ -710,6 +721,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     if (v.ae.st == ES_REL && v.ae.v < 3.2e-4f && !v.pend) {   /* finished */
         v.fe = v.ae = Env();
         v.amp = 0.0f;
+        v.aes = 0.0f;
         if (!v.gate)
             v.key = -1;
     }
@@ -743,6 +755,8 @@ void Engine::chunk()
         }
     quiet = active ? 0 : std::min(quiet + 1, 1 << 20);
     if (quiet > (int)(sr / (float)CH)) {
+        std::fill(std::begin(outL), std::end(outL), 0.0f);   /* (silence, not the last chunk again) */
+        std::fill(std::begin(outR), std::end(outR), 0.0f);
         meterLvl = 0.0f;
         return;
     }

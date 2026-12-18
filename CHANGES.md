@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- No more click at the start of a note, also with the filter open (a soft 3 ms start from silence, a VCA that rounds every corner)
+
 ## 1.0
 - First version: a polysynth in the spirit of the Prophet-5 / Prophet-10
 - Two oscillators per voice (saw, pulse, triangle, sync, LO FREQ, keyboard off), Poly-Mod, LFO and Wheel-Mod

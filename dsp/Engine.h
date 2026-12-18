@@ -96,6 +96,7 @@ private:
         int drn = 0;
         uint32_t seed = 1, age = 0;
         float fade = 1.0f, amp = 0.0f;
+        float dk = 1.0f, aes = 0.0f;     /* (aes: the VCA's own slew, rounding every corner of the envelope) */                 /* a note from silence: fades in over 3 ms, so it never starts on a corner */
         int pnote = -1, pkey = -1;
         float pvel = 0.0f, pdet = 0.0f;
         bool pend = false;

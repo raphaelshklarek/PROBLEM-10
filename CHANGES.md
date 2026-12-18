@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Lit buttons and LEDs glow softly and round, no square edge
+- The program number sits behind the same smoked glass as the name display
+
 ## 1.0
 - First version: a polysynth in the spirit of the Prophet-5 / Prophet-10
 - Two oscillators per voice (saw, pulse, triangle, sync, LO FREQ, keyboard off), Poly-Mod, LFO and Wheel-Mod

@@ -488,7 +488,8 @@ void drawButton(juce::Graphics &g, juce::Rectangle<float> r, bool lit, bool down
         halo.addColour(0.30, cy.withAlpha(0.30f));
         halo.addColour(0.60, cy.withAlpha(0.08f));
         g.setGradientFill(halo);
-        g.fillEllipse(Rectangle<float>(rr * 2.3f, rr * 1.85f).withCentre(c));   /* (inside the key's component: no clipped edge) */
+        g.fillEllipse(Rectangle<float>(rr * 2.3f, rr * 2.3f).withCentre(c));   /* (round, fading to nothing at its edge; the key's
+                                                                                   component is large enough to hold all of it) */
     }
     /* the hole: a dark gap, its lower lip catching the light (lit: the gap glows a little) */
     auto hole = r.expanded(2.0f);

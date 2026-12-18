@@ -22,8 +22,6 @@ int main(int argc, char **argv)
     Problem10Processor proc;
     juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("PROBLEM10").getChildFile("welcome.txt").replaceWithText("seen");
     proc.setGlobal(p10::G_MODE, p10::MO_LAYER);   /* (the voices block lit as it would be in use) */
-    proc.setValue(0, p10::P_A_PULSE, 1);
-    proc.setValue(0, p10::P_KBD, p10::KB_HALF);
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
     ed->setSize(Problem10Panel::W, Problem10Panel::H);
     for (auto *c : ed->getChildren())

@@ -45,6 +45,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 juce_add_plugin(Problem10
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/res/icon.png"    # the app icon (tools/icon/make_icon.py in swtd-common)
     PRODUCT_NAME "PROBLEM 10"
     COMPANY_NAME "swtdr34mz"
     BUNDLE_ID "com.swtdr34mz.problem10"

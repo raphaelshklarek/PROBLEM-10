@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+## 1.1
 - Lit buttons and LEDs glow softly and round, no square edge
 - The program number sits behind the same smoked glass as the name display
 

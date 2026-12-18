@@ -69,9 +69,10 @@ juce_add_binary_data(Problem10Data SOURCES
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    res/knob-p10.png)
 
-set(P10_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
+set(P10_SOURCES src/PluginProcessor.cpp src/PluginEditor.cpp src/ui/Look.cpp dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
 target_sources(Problem10 PRIVATE ${P10_SOURCES})
 target_include_directories(Problem10 PRIVATE dsp src common)
 target_compile_definitions(Problem10 PUBLIC
@@ -92,3 +93,14 @@ enable_testing()
 add_executable(problem10_engine_tests tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp)
 target_include_directories(problem10_engine_tests PRIVATE dsp)
 add_test(NAME engine COMMAND problem10_engine_tests)
+
+# the editor's picture without a window (tools/snapshot.cpp): -DPROBLEM10_SNAPSHOT=ON
+option(PROBLEM10_SNAPSHOT "build Problem10Shot" OFF)
+if(PROBLEM10_SNAPSHOT)
+    juce_add_console_app(Problem10Shot PRODUCT_NAME "Problem10Shot")
+    target_sources(Problem10Shot PRIVATE tools/snapshot.cpp ${P10_SOURCES})
+    target_include_directories(Problem10Shot PRIVATE dsp src common)
+    target_compile_definitions(Problem10Shot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0)
+    target_link_libraries(Problem10Shot PRIVATE Problem10Data juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()

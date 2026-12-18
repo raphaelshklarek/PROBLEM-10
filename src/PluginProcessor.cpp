@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "SwtdFolder.h"
 #include "SwtdPresets.h"
+#include "SwtdWelcome.h"
 
 using namespace p10;
 
@@ -48,6 +49,7 @@ Problem10Processor::Problem10Processor()
             params[part][p] = apvts.getParameter(pid(part, p));
     for (int g = 0; g < NGLOBAL; g++)
         gparams[g] = apvts.getParameter(GLOBALS[g].id);
+    welcome::firstRun("PROBLEM10", false);   /* (a new plugin: everyone gets the welcome card once) */
     loadUserPrograms();
     for (int part = 0; part < 2; part++)
         applyProgram(part, FACTORY[part == 0 ? 1 : 2]);   /* (A: the poly, B: the pad - a layer sounds right away) */

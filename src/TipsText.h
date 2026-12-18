@@ -1,0 +1,37 @@
+/* the tooltips' words (to be replaced by the manual tools' file once the manual is on the homepage) */
+#pragma once
+#include "SwtdHelp.h"
+
+static const swtd::TipText kTips[] = {
+    { "FILT ENV", u8"Poly-Mod: how much the filter envelope moves its destinations." },
+    { "OSC B AMOUNT", u8"Poly-Mod: how much oscillator B moves its destinations - into Freq A it is FM." },
+    { "INITIAL AMOUNT", u8"LFO always on at this depth, wheel or not." },
+    { "SOURCE MIX", u8"Wheel-Mod source: LFO on the left, noise on the right." },
+    { "SAW", u8"Sawtooth on or off (more than one shape can be on)." },
+    { "TRIANGLE", u8"Triangle on or off." },
+    { "PULSE", u8"Pulse on or off." },
+    { "SQUARE", u8"Square on or off." },
+    { "SYNC", u8"Oscillator A locks to oscillator B: sweep A for the sync scream." },
+    { "LO FREQ", u8"Oscillator B as a slow LFO for Poly-Mod." },
+    { "KEYBOARD", u8"Off: oscillator B ignores the keys. On the filter: half or full key tracking." },
+    { "VINTAGE", u8"4: stable and modern. 1: every voice drifts its own way, like an old Prophet." },
+    { "REV", u8"Filter character: Rev 1/2 round and juicy, Rev 3 tight and bright." },
+    { "ENV AMOUNT", u8"How far the filter envelope opens the filter." },
+    { "UNISON", u8"All voices on one note. Hold a chord and press it: chord memory." },
+    { "VOICES", u8"Unison: how many voices stack." },
+    { "DETUNE", u8"Unison: how far the stacked voices spread." },
+    { "KEY", u8"Unison: which held key plays - lowest or last, retriggered or legato." },
+    { "BEND", u8"Pitch bend range in semitones." },
+    { "VOICE MODE", u8"5 voices (one program) or 10 voices." },
+    { "SINGLE", u8"One program on all voices." },
+    { "LAYER", u8"Two programs on every key, five voices each (10 voices)." },
+    { "SPLIT", u8"Program B under the split point, A from it up (10 voices)." },
+    { "SPLIT POINT", u8"Where the keyboard splits. C3 by default." },
+    { "EDIT", u8"Which program the panel shows and edits: A or B." },
+    { "SPREAD", u8"Voices spread over the stereo field, each a little detuned." },
+    { "MASTER TUNE", u8"Tuning of the whole instrument in cents." },
+    { "WRITE", u8"Save the edited program as your own." },
+    { "AFTERTOUCH", u8"Press harder into the keys: filter, LFO, or both." },
+    { "VELOCITY", u8"Play harder: filter envelope, amplifier, or both." },
+    { "RELEASE", u8"Off: notes stop when you let go, whatever the release knobs say." },
+};

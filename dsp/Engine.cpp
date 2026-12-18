@@ -66,9 +66,36 @@ const float S_DET[MAXV] = {-3.0f, 3.5f, -1.5f, 1.2f, 0.4f, -2.5f, 2.2f, -0.8f, 1
 constexpr float VOICE_GAIN = 0.30f;
 enum { K_UNI = 2000 };
 inline float kn(int v) { return (float)v * (1.0f / 127.0f); }
-/* the panel's time knobs: ATTACK 1 ms .. 10 s, DECAY and RELEASE 2 ms .. 18 s */
-inline float attSec(float v) { return 0.001f * std::exp2(v * (13.3f / 127.0f)); }
-inline float decSec(float v) { return 0.002f * std::exp2(v * (13.2f / 127.0f)); }
+/* Until a Prophet-10 is measured: PROBLEM 6's calibration, measured on a real Prophet-6 (C0PYC4T) - the Prophet-6 is
+ * the Prophet-5's successor, its 4-pole low-pass made after the Prophet-5's. The envelopes' knobs (0..100 % ->
+ * seconds: the attack to the top, decay and release to -60 dB), straight in log time between the points */
+constexpr int ENV_N = 8;
+const float ENV_PCT[ENV_N] = {0, 14.29f, 28.57f, 42.86f, 57.14f, 71.43f, 85.71f, 100};
+const float ENV_ATT[ENV_N] = {0.002f, 0.046f, 0.125f, 0.291f, 0.688f, 1.62f, 3.127f, 5.014f};
+const float ENV_DEC[ENV_N] = {0.007f, 0.037f, 0.117f, 0.279f, 0.709f, 2.004f, 4.994f, 10.03f};
+const float ENV_REL[ENV_N] = {0.135f, 0.22f, 0.36f, 0.60f, 1.39f, 4.03f, 9.63f, 20.0f};
+inline float envTab(const float *t, int v)
+{
+    float x = (float)v * (100.0f / 127.0f);
+    int i = 0;
+    while (i < ENV_N - 2 && x > ENV_PCT[i + 1])
+        i++;
+    float f = std::clamp((x - ENV_PCT[i]) / (ENV_PCT[i + 1] - ENV_PCT[i]), 0.0f, 1.0f);
+    return std::exp(std::log(t[i]) + f * (std::log(t[i + 1]) - std::log(t[i])));
+}
+/* the LFO's rate as two Prophet-6s measured it: about linear in Hz through the middle, then into the audio range */
+constexpr int LFO_N = 13;
+const float LFO_PCT[LFO_N] = {0, 14, 17, 25, 33, 42, 50, 57, 67, 75, 83, 92, 100};
+const float LFO_HZ[LFO_N] = {0.08f, 0.39f, 0.57f, 1.44f, 2.3f, 3.8f, 4.85f, 6.3f, 7.3f, 8.6f, 21.0f, 67.0f, 350.0f};
+inline float lfoHz(int v)
+{
+    float pc = (float)v * (100.0f / 127.0f);
+    int i = 0;
+    while (i < LFO_N - 2 && pc > LFO_PCT[i + 1])
+        i++;
+    float t = (pc - LFO_PCT[i]) / (LFO_PCT[i + 1] - LFO_PCT[i]);
+    return LFO_HZ[i] * std::exp(t * std::log(LFO_HZ[i + 1] / LFO_HZ[i]));
+}
 inline float glideSec(float v) { return 0.0008f * std::exp2(v * (13.6f / 127.0f)); }   /* .. ~10 s over an octave */
 } // namespace
 
@@ -446,25 +473,32 @@ void Engine::envChunk(Env &e, bool amp, const Voice &v, float *tgt, float *k, in
     *mode = 0;
     if (e.st == ES_ATT && e.v >= 1.0f)
         e.st = ES_DEC;
+    /* (an RC's curve: attack aims past the top, 1.3, and stops at 1; decay and release fall exponentially) */
     switch (e.st) {
     case ES_ATT: {
-        float T = attSec((float)Q[b]) * tsc;
-        *tgt = rev12 ? 1.6f : 1.3f;              /* (charging toward past the top: REV 1/2 straighter) */
-        *k = 1.0f - std::exp(-(rev12 ? 0.98f : 1.609f) / (T * sr));
+        float tau = envTab(ENV_ATT, Q[b]) * 0.6824f * tsc;
+        *tgt = 1.3f;
+        *k = 1.0f - std::exp(-1.0f / (tau * sr));
         *mode = 2;
         break;
     }
     case ES_DEC: {
-        float T = decSec((float)Q[b + 1]) * tsc;
+        float tau = envTab(ENV_DEC, Q[b + 1]) * 0.14476f;
+        if (!amp)                                /* (a Prophet-6's cutoff falls about 4.2 times slower: measured) */
+            tau = tau * 4.2f + 0.05f;
         *tgt = kn(Q[b + 2]);
-        *k = 1.0f - std::exp(-4.6f / (T * sr));
+        *k = 1.0f - std::exp(-1.0f / (tau * tsc * sr));
         *mode = 1;
         break;
     }
     case ES_REL: {
-        float T = G[G_RELEASE] ? decSec((float)Q[b + 3]) * tsc : 0.006f;   /* (RELEASE off: a quick fall, no click) */
+        float tau = envTab(ENV_REL, Q[b + 3]) * 0.14476f;
+        if (!amp)
+            tau = tau * 4.2f + 0.05f;
+        if (!G[G_RELEASE])
+            tau = 0.0013f;                       /* (RELEASE off: a quick fall, no click) */
         *tgt = 0.0f;
-        *k = 1.0f - std::exp(-4.6f / (T * sr));
+        *k = 1.0f - std::exp(-1.0f / (tau * tsc * sr));
         *mode = 1;
         break;
     }
@@ -526,14 +560,14 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     /* the filter: CUTOFF over ~10 octaves from 20 Hz, the keyboard, VINTAGE, aftertouch, MPE slide */
     const float at = std::clamp(prV + v.mpress, 0.0f, 1.0f);
     const float kt = Q[P_KBD] == KB_FULL ? 1.0f : Q[P_KBD] == KB_HALF ? 0.5f : 0.0f;
-    float oct0 = kn(Q[P_CUTOFF]) * 10.2f + kt * (v.p - 60.0f) / 12.0f + va * v.vt[2] * 0.25f + v.mslide * 3.0f +
+    float oct0 = kn(Q[P_CUTOFF]) * 9.966f + kt * (v.p - 60.0f) / 12.0f + va * v.vt[2] * 0.25f + v.mslide * 3.0f +
                  (Q[P_AT_FILT] ? at * 2.5f : 0.0f);
-    float envOct = kn(Q[P_ENVAMT]) * 8.5f * (Q[P_VEL_FILT] ? 0.25f + 0.75f * v.vel : 1.0f);
+    float envOct = kn(Q[P_ENVAMT]) * kn(Q[P_ENVAMT]) * 9.0f * (Q[P_VEL_FILT] ? 0.25f + 0.75f * v.vel : 1.0f);
     const bool rev12 = Q[P_FREV] == 0;
     const float r = kn(Q[P_RESO]);
     /* the resonance: both chips sing on their own at the top; REV 1/2's peak comes in earlier and juicier */
-    const float kRes = rev12 ? 1.18f * std::pow(r, 1.8f) : 1.08f * std::pow(r, 2.2f);
-    const float bassKeep = rev12 ? 0.85f : 0.35f;   /* (the feedback's bass loss made up at the input: REV 3 thins) */
+    const float kRes = (rev12 ? 1.13f : 1.13f) * r * (0.6f + 0.4f * r);   /* (as the P6's 4.25 a (0.6 + 0.4 a) of 4) */
+    const float bassKeep = rev12 ? 0.95f : 0.70f;   /* (the feedback's bass loss made up at the input: REV 3 thins) */
     float ampAmt = Q[P_VEL_AMP] ? 0.2f + 0.8f * v.vel : 1.0f;
     float pgm = Q[P_PGM_VOL] <= 0 ? 0.0f : VOICE_GAIN * std::pow(kn(Q[P_PGM_VOL]) * 1.27f, 1.3f);
     if (v.key == K_UNI) {
@@ -545,11 +579,11 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     if (partOn(1))
         pgm *= 0.85f;                            /* (two programs at once: a little room) */
     float pan = std::clamp(SPREAD[v.idx] * spr * 0.75f, -1.0f, 1.0f);
-    auto mixG = [](int k) { float x = kn(k); return 0.55f * x * std::sqrt(x); };
+    auto mixG = [](int k) { return 0.55f * kn(k); };
     float tgt[NSM];
     tgt[SM_GA] = mixG(Q[P_MIX_A]);
     tgt[SM_GB] = mixG(Q[P_MIX_B]);
-    tgt[SM_GN] = 0.6f * mixG(Q[P_MIX_N]);
+    tgt[SM_GN] = 0.6f * 0.55f * kn(Q[P_MIX_N]) * kn(Q[P_MIX_N]);
     tgt[SM_CUT] = oct0;
     tgt[SM_ENV] = envOct;
     float pf = kn(Q[P_PM_FENV]), po = kn(Q[P_PM_OSCB]);
@@ -561,8 +595,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     tgt[SM_PAN] = pan;
     tgt[SM_IA] = std::min(hzOf(nA) * isr, 0.45f);
     tgt[SM_IB] = std::min(hzOf(nB) * isr, 0.45f);
-    tgt[SM_PWA] = 0.02f + 0.96f * kn(Q[P_A_PW]);
-    tgt[SM_PWB] = 0.02f + 0.96f * kn(Q[P_B_PW]);
+    tgt[SM_PWA] = 0.5f - 0.45f * kn(Q[P_A_PW]);
+    tgt[SM_PWB] = 0.5f - 0.45f * kn(Q[P_B_PW]);
     if (!v.smOk) {
         for (int i = 0; i < NSM; i++)
             v.sm[i] = tgt[i];
@@ -633,8 +667,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
         const float nz = rndF(v.seed);
         const float wm = wmSrc[s] * cur[SM_WMD];
         /* POLY-MOD: the filter envelope and oscillator B (the sample before), each its amount */
-        const float pm = cur[SM_PMF] * v.fe.v + cur[SM_PMO] * v.lastB;
-        float semA = (pmA ? pm * 36.0f : 0.0f) + (wA ? wm * 12.0f : 0.0f);
+        const float pfe = cur[SM_PMF] * v.fe.v, pob = cur[SM_PMO] * v.lastB, pm = pfe + pob;
+        float semA = (pmA ? pfe * 36.0f + pob * 24.0f : 0.0f) + (wA ? wm * 12.0f : 0.0f);
         float semB = wB ? wm * 12.0f : 0.0f;
         float iA = cur[SM_IA] * iso, iB = cur[SM_IB] * iso;
         if (semA != 0.0f)
@@ -645,7 +679,7 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
         wb.pw = clampf(cur[SM_PWB] + (wPB ? wm * 0.45f : 0.0f), 0.02f, 0.98f);
         wa.dc = 2.0f * wa.pw - 1.0f;
         wb.dc = 2.0f * wb.pw - 1.0f;
-        float oct = cur[SM_CUT] + cur[SM_ENV] * v.fe.v + (pmF ? pm * 6.0f : 0.0f) + (wF ? wm * 4.0f : 0.0f);
+        float oct = cur[SM_CUT] + cur[SM_ENV] * v.fe.v + (pmF ? pfe * 7.0f + pob * 5.0f : 0.0f) + (wF ? wm * 4.0f : 0.0f);
         float hz = std::min(20.0f * fexp2(clampf(oct, -1.5f, 10.6f)), wmax);
         float g = 1.0f - fexp2(-wk * hz * 1.4427f * (rev12 ? 1.0f : 1.06f));
         float k = kRes * (1.0f + 0.5f * g);
@@ -696,7 +730,7 @@ void Engine::chunk()
         const int16_t *Q = prog[p].p;
         /* the LFO: one for the part, as on the hardware; its shapes summed */
         Lfo &L = lfo[p];
-        float hz = 0.022f * std::exp2(kn(Q[P_LFO_FREQ]) * 14.47f);
+        float hz = lfoHz(Q[P_LFO_FREQ]);
         float ph0 = L.ph;
         L.ph += hz * dt;
         L.ph -= std::floor(L.ph);

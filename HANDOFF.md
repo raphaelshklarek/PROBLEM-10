@@ -9,6 +9,13 @@
   (Toms Wunsch: `src/ui/Render.cpp` rvart::knobBody/knobPointer, Skala drawReevesScale; Körper im Hintergrundbild), Sticker „PROBLEM 10“ unten links, Tag unten
   rechts, ? + Ko-fi Mitte unten. Screenshot-Tool: `-DPROBLEM10_SNAPSHOT=ON`, `Problem10Shot out.png 1 [x y w h zoom.png]`.
 
+## Kalibrierung (18.12.): vorerst PROBLEM 6 (gemessener Prophet-6)
+- Hüllkurvenzeiten (envTab: ENV_ATT/DEC/REL), Filter-Decay/Release ×4.2 + 0.05 s, LFO-Rate (LFO_HZ), Cutoff 20 Hz–20 kHz,
+  Env Amount bis 9 Oktaven (quadratisch), Resonanz a(0.6+0.4a) – singt ab ~118, Poly Mod wie P6 (FE→Freq A 3 Okt,
+  Osc B→Freq A 2 Okt, Filter 7/5 Okt), PW 0 = Rechteck, Mixer linear, Noise quadratisch.
+- Bassverlust bei Resonanz 108: REV 3 −3 dB (P6: 3–4 dB), REV 1/2 −1,8 dB (Messwerkzeug: tools/resmeas.cpp im Chat).
+- Sobald Jonathans Prophet-10-Aufnahmen da sind: diese Tabellen durch eigene Messung ersetzen.
+
 ## Engine kurz
 - Osc A: Saw/Pulse/PW/Sync (an B); Osc B: Saw/Tri/Pulse/PW/Fine/LO FREQ/KEYBD; Mixer A/B/Noise.
 - Filter REV 1/2 (SSM: runder, mehr Bass, Hüllkurven 15 % schneller, geradere Attack) / REV 3 (Curtis: Bass dünnt mit

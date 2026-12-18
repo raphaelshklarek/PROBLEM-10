@@ -90,7 +90,7 @@ target_link_libraries(Problem10 PRIVATE
 
 # the engine's tests (no JUCE): ctest, or build/problem10_engine_tests
 enable_testing()
-add_executable(problem10_engine_tests tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp)
+add_executable(problem10_engine_tests tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp)
 target_include_directories(problem10_engine_tests PRIVATE dsp)
 add_test(NAME engine COMMAND problem10_engine_tests)
 

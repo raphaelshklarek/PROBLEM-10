@@ -2,6 +2,9 @@
  * Copyright (C) 2026 swtdr34mz (PROBLEM 10) */
 /* PROBLEM 10's engine, without JUCE: g++ -O2 -std=c++17 -Idsp tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp */
 #include "Engine.h"
+#include "Presets.h"
+#include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -230,6 +233,43 @@ int main()
         r.go(0.4f);
         float f2 = freqOf(r.L);
         CHECK(std::fabs(f1 - f2) < 3.0f && std::fabs(f1 - 261.6f) < 6.0f, "keyboard off %.1f %.1f", f1, f2);
+    }
+    { /* LAYER of the two SIGNATURE sounds, a 4-note chord: under the limiter (it crackled when riding the gain) */
+        makeFactory();
+        Run r;
+        r.e->setProgram(0, FACTORY[1]);
+        r.e->setProgram(1, FACTORY[2]);
+        r.e->setGlobal(G_MODE, MO_LAYER);
+        for (int k : {57, 60, 64, 67}) r.e->noteOn(k, 0.85f);
+        float pk = r.go(3.0f);
+        CHECK(pk < 0.66f, "layer chord at the limiter: %.3f", pk);
+    }
+    { /* the knobs are eased (25 ms): a jump of the cutoff knob reaches the filter as a glide, not a step */
+        Run r;
+        r.e->setParam(0, P_CUTOFF, 20);
+        r.e->noteOn(48, 1.0f);
+        r.go(0.3f);
+        float before = r.rms(0.02f);
+        r.e->setParam(0, P_CUTOFF, 120);
+        float first = r.rms(0.003f), later = (r.go(0.2f), r.rms(0.02f));
+        CHECK(first < before + (later - before) * 0.5f, "cutoff jumped at once: %.4f %.4f %.4f", before, first, later);
+    }
+    { /* keys held while UNISON is switched and the program changes: after the keys are let go nothing hangs */
+        Run r;
+        r.e->noteOn(60, 1.0f);
+        r.e->noteOn(64, 1.0f);
+        r.go(0.1f);
+        r.e->setParam(0, P_UNISON, 1);
+        r.e->noteOn(67, 1.0f);
+        r.go(0.1f);
+        r.e->setParam(0, P_UNISON, 0);
+        makeFactory();
+        r.e->setProgram(0, FACTORY[3]);
+        r.go(0.1f);
+        for (int k : {60, 64, 67}) r.e->noteOff(k);
+        r.e->setParam(0, P_AR, 0);
+        r.go(2.0f);
+        CHECK(r.e->voicesSounding() == 0, "hanging voices: %d", r.e->voicesSounding());
     }
     { /* nothing plays: nothing to do */
         Run r;

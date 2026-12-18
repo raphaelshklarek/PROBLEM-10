@@ -127,7 +127,13 @@ private:
     float chBend[17] = {}, chPress[17] = {}, chSlide[17] = {};
     bool susOn = false;
     float lastPitch[NPART] = {60.0f, 60.0f};
-    uint8_t noteParts[128] = {};                 /* (which parts a key went to: its release follows it) */
+    uint8_t noteParts[128] = {};
+    /* the knobs eased (25 ms): a knob turned in steps, a program changed, automation at a big buffer - no zipper, no
+       click; the switches change at once */
+    float ease[NPART][NPARAM] = {}, easeG[NGLOBAL] = {};
+    bool easeOk = false;
+    int quiet = 0;                               /* (chunks of silence: past a second nothing is rendered) */
+    float E(int part, int p) const { return ease[part][p] * (1.0f / 127.0f); }                 /* (which parts a key went to: its release follows it) */
     float outL[CH] = {}, outR[CH] = {};
     int gpos = CH;
     float dcL = 0, dcR = 0, dcxL = 0, dcxR = 0, dcK = 0.999f;

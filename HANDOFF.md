@@ -16,6 +16,16 @@
 - Bassverlust bei Resonanz 108: REV 3 −3 dB (P6: 3–4 dB), REV 1/2 −1,8 dB (Messwerkzeug: tools/resmeas.cpp im Chat).
 - Sobald Jonathans Prophet-10-Aufnahmen da sind: diese Tabellen durch eigene Messung ersetzen.
 
+## Geprüft vor dem Release (18.12., Lehren aus PROBLEM 6)
+- Knistern im LAYER-Beispiel: Ursache war der Ausgangs-Limiter, der bei zu heißem Pegel die Lautstärke ritt.
+  Jetzt VOICE_GAIN 0.20, LAYER/SPLIT ×0.62 → 4-Ton-Akkord Poly+Pad bleibt unter dem Limiter (Test).
+- Alle stufenlosen Regler werden geglättet (25 ms, Engine::ease): kein Zipper, keine Klicks bei Automation,
+  großen Puffern oder Programmwechsel (Test: Cutoff-Sprung kommt als Gleiten an).
+- Keine hängenden Noten bei gehaltenen Tasten + UNISON-Umschalten + Programmwechsel (Test).
+- Nach 1 s Stille rechnet die Engine nichts mehr. L/R ausgeglichen (±0,1 dB).
+- Display folgt MIDI-Learn/Automation (swtd::ParamWatch). Render-Threads werden sauber gejoint, Caches beim letzten
+  Fenster freigegeben (FL-Studio-Hänger).
+
 ## Engine kurz
 - Osc A: Saw/Pulse/PW/Sync (an B); Osc B: Saw/Tri/Pulse/PW/Fine/LO FREQ/KEYBD; Mixer A/B/Noise.
 - Filter REV 1/2 (SSM: runder, mehr Bass, Hüllkurven 15 % schneller, geradere Attack) / REV 3 (Curtis: Bass dünnt mit

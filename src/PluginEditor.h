@@ -63,6 +63,7 @@ private:
     std::vector<juce::Point<float>> played;          /* (the knobs turned most: their wear) */
 
     juce::String shownLabel, shownValue, msg;
+    swtd::ParamWatch watch;                      /* (MIDI learn, host automation: shown as if turned by hand) */
     double shownAt = -10.0;
     juce::Image sheen;
     float sheenDensity = 0.0f;

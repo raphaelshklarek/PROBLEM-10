@@ -855,6 +855,11 @@ void Panel::timerCallback()
 {
     for (auto *l : live)
         l->poll();
+    /* a knob moved from outside (a learned controller, the host's automation): its name and value on the displays */
+    if (int i = watch.poll(proc); i >= 0)
+        if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i]))
+            if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() == false)
+                touch(rp->getName(40).toUpperCase(), rp);
 }
 
 /* ============================================================================== the editor === */

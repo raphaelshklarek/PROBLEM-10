@@ -63,7 +63,7 @@ namespace
 const float U_DET[MAXV] = {0.0f, -1.0f, 1.0f, -0.5f, 0.5f, -0.75f, 0.75f, -0.25f, 0.25f, -0.9f};
 const float SPREAD[MAXV] = {-1.0f, 1.0f, -0.5f, 0.5f, 0.0f, -0.75f, 0.75f, -0.25f, 0.25f, 0.1f};
 const float S_DET[MAXV] = {-3.0f, 3.5f, -1.5f, 1.2f, 0.4f, -2.5f, 2.2f, -0.8f, 1.8f, -0.4f};
-constexpr float VOICE_GAIN = 0.30f;
+constexpr float VOICE_GAIN = 0.20f;   /* (four-note chords well under the limiter: it rides the gain only on the loudest) */
 enum { K_UNI = 2000 };
 inline float kn(int v) { return (float)v * (1.0f / 127.0f); }
 /* Until a Prophet-10 is measured: PROBLEM 6's calibration, measured on a real Prophet-6 (C0PYC4T) - the Prophet-6 is
@@ -128,6 +128,8 @@ void Engine::prepare(double sampleRate)
     sr = (float)sampleRate;
     dcK = 1.0f - 2.0f * PI * 8.0f / sr;
     aout.prepare(sr);
+    easeOk = false;
+    quiet = 0;
     panic();
 }
 
@@ -535,14 +537,14 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
         v.mslide = chSlide[v.ch];
     } else
         v.mbend = v.mpress = v.mslide = 0.0f;
-    const float spr = kn(G[G_SPREAD]);
-    const float tune = (float)G[G_TUNE] * 0.01f;
+    const float spr = easeG[G_SPREAD] * (1.0f / 127.0f);
+    const float tune = easeG[G_TUNE] * 0.01f;
     const float cA = va * (v.vt[0] * 10.0f + v.dr1 * 6.0f) + 0.5f * v.dr1 + spr * S_DET[v.idx];
     const float cB = va * (v.vt[1] * 10.0f + v.dr2 * 6.0f) + 0.5f * v.dr2 + spr * S_DET[v.idx] * 0.8f;
     const float bendS = bendV * (float)Q[P_BEND] + v.mbend * 48.0f;
     const float nA = v.p + (float)Q[P_A_FREQ] + tune + bendS + (cA + v.uniDet) * 0.01f;
     const float kB = Q[P_B_KEY] ? v.p : 60.0f;
-    float nB = kB + (float)Q[P_B_FREQ] + kn(Q[P_B_FINE]) + tune + (Q[P_B_KEY] ? bendS : 0.0f) + (cB - v.uniDet * 0.8f) * 0.01f;
+    float nB = kB + (float)Q[P_B_FREQ] + E(v.part, P_B_FINE) + tune + (Q[P_B_KEY] ? bendS : 0.0f) + (cB - v.uniDet * 0.8f) * 0.01f;
     if (Q[P_B_LO])                               /* LO FREQ: an LFO's range, ~0.05 .. 25 Hz (the keys move it if on) */
         nB = 69.0f + 12.0f * std::log2(0.05f / 440.0f) + ((float)Q[P_B_FREQ] + 24.0f) * (9.0f * 12.0f / 48.0f) +
              (Q[P_B_KEY] ? (v.p - 60.0f) : 0.0f) + (cB - v.uniDet) * 0.01f;
@@ -560,16 +562,16 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     /* the filter: CUTOFF over ~10 octaves from 20 Hz, the keyboard, VINTAGE, aftertouch, MPE slide */
     const float at = std::clamp(prV + v.mpress, 0.0f, 1.0f);
     const float kt = Q[P_KBD] == KB_FULL ? 1.0f : Q[P_KBD] == KB_HALF ? 0.5f : 0.0f;
-    float oct0 = kn(Q[P_CUTOFF]) * 9.966f + kt * (v.p - 60.0f) / 12.0f + va * v.vt[2] * 0.25f + v.mslide * 3.0f +
+    float oct0 = E(v.part, P_CUTOFF) * 9.966f + kt * (v.p - 60.0f) / 12.0f + va * v.vt[2] * 0.25f + v.mslide * 3.0f +
                  (Q[P_AT_FILT] ? at * 2.5f : 0.0f);
-    float envOct = kn(Q[P_ENVAMT]) * kn(Q[P_ENVAMT]) * 9.0f * (Q[P_VEL_FILT] ? 0.25f + 0.75f * v.vel : 1.0f);
+    float envOct = E(v.part, P_ENVAMT) * E(v.part, P_ENVAMT) * 9.0f * (Q[P_VEL_FILT] ? 0.25f + 0.75f * v.vel : 1.0f);
     const bool rev12 = Q[P_FREV] == 0;
-    const float r = kn(Q[P_RESO]);
+    const float r = E(v.part, P_RESO);
     /* the resonance: both chips sing on their own at the top; REV 1/2's peak comes in earlier and juicier */
     const float kRes = (rev12 ? 1.13f : 1.13f) * r * (0.6f + 0.4f * r);   /* (as the P6's 4.25 a (0.6 + 0.4 a) of 4) */
     const float bassKeep = rev12 ? 0.95f : 0.70f;   /* (the feedback's bass loss made up at the input: REV 3 thins) */
     float ampAmt = Q[P_VEL_AMP] ? 0.2f + 0.8f * v.vel : 1.0f;
-    float pgm = Q[P_PGM_VOL] <= 0 ? 0.0f : VOICE_GAIN * std::pow(kn(Q[P_PGM_VOL]) * 1.27f, 1.3f);
+    float pgm = VOICE_GAIN * std::pow(E(v.part, P_PGM_VOL) * 1.27f, 1.3f);
     if (v.key == K_UNI) {
         int f, c;
         pool(v.part, f, c);
@@ -577,16 +579,16 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
         pgm *= 1.0f / std::sqrt((float)n);       /* (a stack as loud as a fat note, not N notes) */
     }
     if (partOn(1))
-        pgm *= 0.85f;                            /* (two programs at once: a little room) */
+        pgm *= 0.62f;                            /* (two programs at once: their sum as loud as one) */
     float pan = std::clamp(SPREAD[v.idx] * spr * 0.75f, -1.0f, 1.0f);
-    auto mixG = [](int k) { return 0.55f * kn(k); };
+    auto mixG = [&](int k) { return 0.55f * E(v.part, k); };
     float tgt[NSM];
-    tgt[SM_GA] = mixG(Q[P_MIX_A]);
-    tgt[SM_GB] = mixG(Q[P_MIX_B]);
-    tgt[SM_GN] = 0.6f * 0.55f * kn(Q[P_MIX_N]) * kn(Q[P_MIX_N]);
+    tgt[SM_GA] = mixG(P_MIX_A);
+    tgt[SM_GB] = mixG(P_MIX_B);
+    tgt[SM_GN] = 0.6f * 0.55f * E(v.part, P_MIX_N) * E(v.part, P_MIX_N);
     tgt[SM_CUT] = oct0;
     tgt[SM_ENV] = envOct;
-    float pf = kn(Q[P_PM_FENV]), po = kn(Q[P_PM_OSCB]);
+    float pf = E(v.part, P_PM_FENV), po = E(v.part, P_PM_OSCB);
     tgt[SM_PMF] = pf * pf;
     tgt[SM_PMO] = po * po;
     tgt[SM_WMD] = wmDepth;
@@ -595,8 +597,8 @@ void Engine::voiceChunk(Voice &v, float *Lo, float *Ro, const float *wmSrc, floa
     tgt[SM_PAN] = pan;
     tgt[SM_IA] = std::min(hzOf(nA) * isr, 0.45f);
     tgt[SM_IB] = std::min(hzOf(nB) * isr, 0.45f);
-    tgt[SM_PWA] = 0.5f - 0.45f * kn(Q[P_A_PW]);
-    tgt[SM_PWB] = 0.5f - 0.45f * kn(Q[P_B_PW]);
+    tgt[SM_PWA] = 0.5f - 0.45f * E(v.part, P_A_PW);
+    tgt[SM_PWB] = 0.5f - 0.45f * E(v.part, P_B_PW);
     if (!v.smOk) {
         for (int i = 0; i < NSM; i++)
             v.sm[i] = tgt[i];
@@ -724,6 +726,26 @@ void Engine::chunk()
     std::memset(outL, 0, sizeof outL);
     std::memset(outR, 0, sizeof outR);
     const float dt = (float)CH / sr;
+    {   /* the knobs eased */
+        const float k = easeOk ? 1.0f - std::exp(-(float)CH / (0.025f * sr)) : 1.0f;
+        for (int p = 0; p < NPART; p++)
+            for (int i = 0; i < NPARAM; i++)
+                ease[p][i] += ((float)prog[p].p[i] - ease[p][i]) * k;
+        for (int g = 0; g < NGLOBAL; g++)
+            easeG[g] += ((float)G[g] - easeG[g]) * k;
+        easeOk = true;
+    }
+    bool active = false;                         /* nothing sounding for a second: nothing to compute */
+    for (auto &v : V)
+        if (v.key >= 0 || v.ae.st != ES_IDLE) {
+            active = true;
+            break;
+        }
+    quiet = active ? 0 : std::min(quiet + 1, 1 << 20);
+    if (quiet > (int)(sr / (float)CH)) {
+        meterLvl = 0.0f;
+        return;
+    }
     for (int p = 0; p < NPART; p++) {
         if (!partOn(p))
             continue;
@@ -735,9 +757,9 @@ void Engine::chunk()
         L.ph += hz * dt;
         L.ph -= std::floor(L.ph);
         int ns = (Q[P_LFO_SAW] ? 1 : 0) + (Q[P_LFO_TRI] ? 1 : 0) + (Q[P_LFO_SQR] ? 1 : 0);
-        const float mix = kn(Q[P_WM_MIX]);
+        const float mix = E(p, P_WM_MIX);
         const float atL = Q[P_AT_LFO] ? prV : 0.0f;
-        const float init = kn(Q[P_LFO_INIT]);
+        const float init = E(p, P_LFO_INIT);
         const float depth = clampf(init + mwV * (1.0f - init) + atL, 0.0f, 1.0f);
         for (int s = 0; s < CH; s++) {
             float ph = ph0 + hz * dt * (float)s / (float)CH;
@@ -756,7 +778,7 @@ void Engine::chunk()
                 voiceChunk(v, outL, outR, wmNoise[p], d2);
     }
     float lev = 0.0f;
-    const float vol = std::pow(kn(G[G_VOLUME]) * 1.27f, 1.3f);
+    const float vol = std::pow(easeG[G_VOLUME] * (1.0f / 127.0f) * 1.27f, 1.3f);
     for (int i = 0; i < CH; i++) {
         float xl = outL[i] * vol, xr = outR[i] * vol;
         dcL = xl - dcxL + dcK * dcL;

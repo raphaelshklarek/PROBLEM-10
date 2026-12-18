@@ -75,7 +75,7 @@ jobs:
         with:
           submodules: true
       - name: build
-        run: mkdir -p build-tests && g++ -O2 -std=c++17 -Idsp tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp -o build-tests/engine_tests
+        run: mkdir -p build-tests && g++ -O2 -std=c++17 -Idsp tests/engine_tests.cpp dsp/Engine.cpp dsp/Params.cpp dsp/Presets.cpp -o build-tests/engine_tests
       - name: run
         run: build-tests/engine_tests
 

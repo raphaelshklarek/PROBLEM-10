@@ -1398,87 +1398,21 @@ void drawWood(juce::Graphics &g, juce::Rectangle<float> r, float sc, int seed, b
         g.drawHorizontalLine((int)r.getY() + 1, r.getX(), r.getRight());
 }
 
-/* the name on an off-white vinyl sticker: a hair turned, the cut edge catching light, a thin shadow, one corner lifting,
- * the print a little patchy and rubbed off at the letters' feet, fine scratches, dust along the edge */
-void drawSticker(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text, int seed)
+/* the name, printed on the panel like its legends: left edge and middle of r, the letters' height being r's. Returns
+ * where the print ends */
+float drawName(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text)
 {
     using namespace juce;
-    Random rnd(seed);
-    Graphics::ScopedSaveState ss(g);
-    g.addTransform(AffineTransform::rotation(-0.012f, r.getCentreX(), r.getCentreY()));
-    const float rad = r.getHeight() * 0.12f;
-    Path p;   /* the outline, the upper right corner lifted (cut off; the lifted flap drawn after) */
-    const float lift = r.getHeight() * 0.30f;
-    p.startNewSubPath(r.getX() + rad, r.getY());
-    p.lineTo(r.getRight() - lift, r.getY());
-    p.lineTo(r.getRight(), r.getY() + lift);
-    p.lineTo(r.getRight(), r.getBottom() - rad);
-    p.quadraticTo(r.getRight(), r.getBottom(), r.getRight() - rad, r.getBottom());
-    p.lineTo(r.getX() + rad, r.getBottom());
-    p.quadraticTo(r.getX(), r.getBottom(), r.getX(), r.getBottom() - rad);
-    p.lineTo(r.getX(), r.getY() + rad);
-    p.quadraticTo(r.getX(), r.getY(), r.getX() + rad, r.getY());
-    p.closeSubPath();
-    g.setColour(Colours::black.withAlpha(0.45f));       /* its shadow, thin */
-    g.fillPath(p, AffineTransform::translation(0.8f, 1.3f));
-    g.setGradientFill(ColourGradient(Colour(0xffefece3), r.getX(), r.getY(), Colour(0xffd9d4c7), r.getRight(), r.getBottom(), false));
+    GlyphArrangement ga;
+    ga.addLineOfText(font(Face::logo, 100.0f).withExtraKerningFactor(0.06f), text, 0.0f, 0.0f);
+    Path p;
+    ga.createPath(p);
+    auto b = p.getBounds();
+    const float k = r.getHeight() / b.getHeight();
+    p.applyTransform(AffineTransform::translation(-b.getX(), -b.getY()).scaled(k).translated(r.getX(), r.getY()));
+    g.setColour(col::legend);
     g.fillPath(p);
-    {   /* patchy: a little yellowed and greyed in places */
-        Graphics::ScopedSaveState s2(g);
-        g.reduceClipRegion(p);
-        for (int i = 0; i < 14; i++) {
-            float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight(), s = r.getHeight() * (0.3f + rnd.nextFloat());
-            Colour c = rnd.nextBool() ? Colour(0xffb9a77e) : Colour(0xff8f8b82);
-            g.setGradientFill(ColourGradient(c.withAlpha(0.10f), x, y, c.withAlpha(0.0f), x + s, y, true));
-            g.fillEllipse(x - s, y - s, s * 2.0f, s * 2.0f);
-        }
-        /* the print */
-        auto f = font(Face::logo, r.getHeight() * 0.56f).withExtraKerningFactor(0.06f);
-        GlyphArrangement ga;
-        ga.addFittedText(f, text, r.getX() + r.getWidth() * 0.06f, r.getY(), r.getWidth() * 0.88f, r.getHeight(), Justification::centred, 1, 0.8f);
-        Path tp;
-        ga.createPath(tp);
-        g.setColour(Colour(0xff141414));
-        g.fillPath(tp);
-        /* rubbed off: the feet of the letters and specks through the print */
-        auto tb = tp.getBounds();
-        for (int i = 0; i < 260; i++) {
-            float x = tb.getX() + rnd.nextFloat() * tb.getWidth(), y = tb.getY() + std::pow(rnd.nextFloat(), 0.35f) * tb.getHeight();
-            float s = 0.4f + rnd.nextFloat() * (y > tb.getBottom() - tb.getHeight() * 0.25f ? 1.6f : 0.8f);
-            g.setColour(Colour(0xffe3dfd4).withAlpha(0.55f + 0.4f * rnd.nextFloat()));
-            g.fillEllipse(x, y, s, s * 0.7f);
-        }
-        for (int i = 0; i < 9; i++) {   /* fine scratches */
-            float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + rnd.nextFloat() * r.getHeight(), len = 6.0f + rnd.nextFloat() * 26.0f;
-            float a = -0.4f + rnd.nextFloat() * 0.8f;
-            g.setColour(Colours::white.withAlpha(0.35f));
-            g.drawLine(x, y, x + std::cos(a) * len, y + std::sin(a) * len, 0.5f);
-        }
-    }
-    g.setColour(Colours::white.withAlpha(0.45f));       /* the cut edge in the light (top and left) */
-    g.drawLine(r.getX() + rad, r.getY() + 0.4f, r.getRight() - lift, r.getY() + 0.4f, 0.7f);
-    g.drawLine(r.getX() + 0.4f, r.getY() + rad, r.getX() + 0.4f, r.getBottom() - rad, 0.7f);
-    {   /* the lifted corner: its underside, glue-grey, standing off with a shadow under it */
-        Path flap;
-        flap.startNewSubPath(r.getRight() - lift, r.getY());
-        flap.lineTo(r.getRight(), r.getY() + lift);
-        flap.lineTo(r.getRight() - lift * 0.18f, r.getY() + lift * 0.22f);
-        flap.closeSubPath();
-        g.setColour(Colours::black.withAlpha(0.35f));
-        g.fillPath(flap, AffineTransform::translation(1.2f, 1.6f));
-        g.setGradientFill(ColourGradient(Colour(0xffc9c3b4), r.getRight() - lift, r.getY(), Colour(0xff9c968a), r.getRight(), r.getY() + lift, false));
-        g.fillPath(flap);
-        g.setColour(Colours::white.withAlpha(0.5f));
-        g.strokePath(flap, PathStrokeType(0.5f));
-    }
-    for (int i = 0; i < 24; i++) {   /* dust along the edges */
-        float t = rnd.nextFloat();
-        bool top = rnd.nextBool();
-        float x = top ? r.getX() + t * r.getWidth() : (rnd.nextBool() ? r.getX() : r.getRight()) + (rnd.nextFloat() - 0.5f) * 2.0f;
-        float y = top ? (rnd.nextBool() ? r.getY() : r.getBottom()) + (rnd.nextFloat() - 0.5f) * 2.0f : r.getY() + t * r.getHeight();
-        g.setColour(Colour(0xffbdb6a8).withAlpha(0.25f + 0.35f * rnd.nextFloat()));
-        g.fillEllipse(x, y, 0.8f + rnd.nextFloat(), 0.8f + rnd.nextFloat());
-    }
+    return r.getX() + b.getWidth() * k;
 }
 
 /* REEVES' knob scale: thin, long printed lines from under the cap outward; '-' and '+' at the ends of a bipolar one */

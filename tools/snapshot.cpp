@@ -2,8 +2,12 @@
  * Copyright (C) 2026 swtdr34mz (PROBLEM 10) */
 /* A picture of the editor (a PNG), without a window: for checking the panel's drawing.
  *   Problem10Shot out.png [scale] [zoom x y w h: a part of the panel, magnified]
+ *   Problem10Shot write out.png: the window that names a program, typed into and saved (the same home)
  *   Problem10Shot menu out.png [window width]: the program list open under its display (writes two programs: run it in a throwaway home) */
 #include "PluginEditor.h"
+#if JUCE_MAC
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 int main(int argc, char **argv)
 {
@@ -70,6 +74,48 @@ int main(int argc, char **argv)
         juce::PNGImageFormat().writeImageToStream(pic, os);
         return 0;
     }
+#if JUCE_MAC
+    if (out == "write" && argc > 2) {
+        /* messages delivered until it is so (two seconds at most) */
+        auto until = [](std::function<bool()> done) {
+            for (auto end = juce::Time::getMillisecondCounter() + 2000; !done() && juce::Time::getMillisecondCounter() < end;)
+                CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true);
+            return done();
+        };
+        auto name = [] { return juce::String("Tool Test"); };
+        Problem10Processor::fileFor(name()).deleteFile();
+        ed->addToDesktop(0);
+        ed->setVisible(true);
+        Problem10Panel *pn = nullptr;
+        for (auto *c : ed->getChildren())
+            if (auto *q = dynamic_cast<Problem10Panel *>(c))
+                pn = q;
+        auto shot = [&](const juce::String &file) {
+            auto area = ed->getLocalArea(pn, juce::Rectangle<int>(1080, 340, 320, 210));
+            juce::File(file).deleteFile();
+            juce::FileOutputStream os{juce::File(file)};
+            juce::PNGImageFormat().writeImageToStream(ed->createComponentSnapshot(area, true, 3.0f), os);
+        };
+        auto box = [&] { return ed->findChildWithID("write"); };
+        pn->writeDialog();
+        auto *keys = box() != nullptr ? dynamic_cast<juce::TextEditor *>(box()->findChildWithID("keys")) : nullptr;
+        if (keys == nullptr)
+            return 1;
+        shot(argv[2]);
+        keys->keyPressed(juce::KeyPress(juce::KeyPress::escapeKey));
+        const bool cancelled = until([&] { return box() == nullptr; });
+        if (!cancelled)
+            return 1;
+        pn->writeDialog();
+        keys = dynamic_cast<juce::TextEditor *>(box()->findChildWithID("keys"));
+        keys->insertTextAtCaret(name());
+        shot(juce::String(argv[2]).replace(".png", "-typed.png"));
+        keys->keyPressed(juce::KeyPress(juce::KeyPress::returnKey));
+        const bool saved = until([&] { return box() == nullptr; }) && Problem10Processor::fileFor(name()).existsAsFile() && proc.programName(0) == name();
+        std::printf("Esc closes: %s, typed and Enter saves: %s\n", cancelled ? "yes" : "NO", saved ? "yes" : "NO");
+        return cancelled && saved ? 0 : 1;
+    }
+#endif
     juce::Image img(juce::Image::RGB, (int)(Problem10Panel::W * scale), (int)(Problem10Panel::H * scale), true);
     {
         juce::Graphics g(img);

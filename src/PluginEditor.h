@@ -73,7 +73,8 @@ private:
     juce::SharedResourcePointer<swtdkeep::Face> keptFace;
     bool keptTried = false;
     float backgroundScale = 0.0f;
-    juce::Component::SafePointer<juce::AlertWindow> dialog;
+    std::unique_ptr<juce::Component> writeBox;     /* (naming a program: folded down from the display) */
+    void placeWriteBox();
     template <class T, class... A> T *add(A &&...a);
     friend class Problem10Editor;
 };

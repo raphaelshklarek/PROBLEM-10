@@ -262,6 +262,11 @@ void Problem10Processor::loadUserPrograms()
     }
 }
 
+juce::File Problem10Processor::fileFor(const juce::String &name)
+{
+    return programFolder().getChildFile(juce::File::createLegalFileName(name.isEmpty() ? "Program" : name) + ".p10");
+}
+
 int Problem10Processor::writeProgram(int part, const juce::String &name)
 {
     Program p = currentProgram(part);
@@ -270,7 +275,7 @@ int Problem10Processor::writeProgram(int part, const juce::String &name)
     dir.createDirectory();
     juce::XmlElement x("PROBLEM10PROGRAM");
     programToXml(p, x);
-    auto f = dir.getChildFile(juce::File::createLegalFileName(name.isEmpty() ? "Program" : name) + ".p10");
+    auto f = fileFor(name);
     if (!x.writeTo(f))
         return -1;
     setProgramName(part, name);

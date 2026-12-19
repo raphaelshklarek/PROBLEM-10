@@ -105,6 +105,14 @@ jobs:
         shell: bash
         run: cmake --build build --config Release --parallel 4
 
+      - name: program tests (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cmake -B build -DPROBLEM10_PTEST=ON > /dev/null
+          cmake --build build --config Release --target Problem10ProgramTests --parallel 4
+          xvfb-run -a ./build/Problem10ProgramTests_artefacts/Release/Problem10ProgramTests || ./build/Problem10ProgramTests_artefacts/Release/Problem10ProgramTests
+
       - name: no runtime DLLs (Windows)
         # the plugin must not need MSVCP140/VCRUNTIME140: hosts that load an older copy (Ableton Live, Win10) fail to scan it
         if: runner.os == 'Windows'

@@ -4,6 +4,8 @@ The newest first. Pull requests put their notes under the Unreleased heading, ea
 
 ## Unreleased
 
+- LAYER and SPLIT are saved with the program, with the split point and the B program inside it: a single program switches the layer off, a layered one switches it on
+
 ## 1.2
 - Display: with UNISON on it shows how many voices stack on a note (UNISON 3 OF 10) instead of only the polyphony
 

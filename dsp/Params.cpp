@@ -112,6 +112,13 @@ void programInit(Program &p)
         p.p[i] = (int16_t)PARAMS[i].def;
     for (auto &c : p.chord)
         c = -1;
+    p.mode = 0;
+    p.split = 60;
+    std::snprintf(p.bName, NAME_LEN, "Init Patch");
+    for (int i = 0; i < NPARAM; i++)
+        p.b[i] = (int16_t)PARAMS[i].def;
+    for (auto &c : p.bChord)
+        c = -1;
 }
 
 int chordCount(const Program &p)

@@ -112,6 +112,21 @@ void Problem10Processor::applyProgram(int part, const Program &p)
         setValue(part, i, p.p[i]);
 }
 
+void Problem10Processor::applyLayer(const Program &p)
+{
+    setGlobal(G_MODE, p.mode);
+    if (p.mode == 0)
+        return;
+    setGlobal(G_VOICES, 1);                      /* (layer and split need the ten voices) */
+    setGlobal(G_SPLIT, p.split);
+    programInit(layerB);
+    std::memcpy(layerB.name, p.bName, sizeof layerB.name);
+    std::memcpy(layerB.p, p.b, sizeof layerB.p);
+    std::memcpy(layerB.chord, p.bChord, sizeof layerB.chord);
+    applyProgram(1, layerB);
+    bFromLayer = true;
+}
+
 void Problem10Processor::setCurrentProgram(int index)
 {
     if (index < 0 || index >= programCount())
@@ -119,6 +134,10 @@ void Problem10Processor::setCurrentProgram(int index)
     int part = editPart();
     program[part] = index;
     applyProgram(part, storedProgram(index));
+    if (part == 0)
+        applyLayer(storedProgram(index));
+    else
+        bFromLayer = false;
     updateHostDisplay(ChangeDetails().withProgramChanged(true));
 }
 
@@ -149,12 +168,27 @@ Program Problem10Processor::currentProgram(int part) const
     }
     for (int i = 0; i < NPARAM; i++)
         p.p[i] = (int16_t)value(part, i);
+    p.mode = 0;
+    if (part == 0 && gvalue(G_VOICES) == 1 && gvalue(G_MODE) != 0) {   /* A carries the layer/split with B in it */
+        p.mode = (int8_t)gvalue(G_MODE);
+        p.split = (int8_t)gvalue(G_SPLIT);
+        juce::SpinLock::ScopedLockType lock(progLock);
+        std::memcpy(p.bName, live[1].name, sizeof p.bName);
+        std::memcpy(p.bChord, live[1].chord, sizeof p.bChord);
+        for (int i = 0; i < NPARAM; i++)
+            p.b[i] = (int16_t)value(1, i);
+    }
     return p;
 }
 
 bool Problem10Processor::edited(int part) const
 {
-    const Program &s = const_cast<Problem10Processor *>(this)->storedProgram(program[part & 1]);
+    const Program &s = (part & 1) && bFromLayer ? layerB : const_cast<Problem10Processor *>(this)->storedProgram(program[part & 1]);
+    if (!(part & 1)) {                           /* A: its layer/split counts too */
+        int m = gvalue(G_VOICES) == 1 ? gvalue(G_MODE) : 0;
+        if (m != s.mode || (m != 0 && gvalue(G_SPLIT) != s.split))
+            return true;
+    }
     for (int i = 0; i < NPARAM; i++)
         if (value(part, i) != s.p[i])
             return true;
@@ -172,6 +206,18 @@ void Problem10Processor::programToXml(const Program &p, juce::XmlElement &x)
     for (int i = 0; i < chordCount(p); i++)
         c.add(juce::String(p.chord[i]));
     x.setAttribute("chord", c.joinIntoString(","));
+    x.setAttribute("mode", p.mode == 1 ? "Layer" : p.mode == 2 ? "Split" : "Single");
+    if (p.mode != 0) {                           /* the second program inside */
+        x.setAttribute("split", p.split);
+        auto *bx = x.createNewChildElement("B");
+        bx->setAttribute("name", juce::String(p.bName));
+        for (int i = 0; i < NPARAM; i++)
+            bx->setAttribute(PARAMS[i].id, p.b[i]);
+        juce::StringArray bc;
+        for (int i = 0; i < CHORD_N && p.bChord[i] >= 0; i++)
+            bc.add(juce::String(p.bChord[i]));
+        bx->setAttribute("chord", bc.joinIntoString(","));
+    }
 }
 
 bool Problem10Processor::programFromXml(const juce::XmlElement &x, Program &p)
@@ -183,6 +229,19 @@ bool Problem10Processor::programFromXml(const juce::XmlElement &x, Program &p)
     auto c = juce::StringArray::fromTokens(x.getStringAttribute("chord"), ",", "");
     for (int i = 0; i < juce::jmin(c.size(), CHORD_N); i++)
         p.chord[i] = (int8_t)juce::jlimit(0, 127, c[i].getIntValue());
+    juce::String m = x.getStringAttribute("mode", "Single");   /* (older files: SINGLE) */
+    p.mode = (int8_t)(m == "Layer" ? 1 : m == "Split" ? 2 : 0);
+    auto *bx = x.getChildByName("B");
+    if (p.mode != 0 && bx != nullptr) {
+        p.split = (int8_t)juce::jlimit(24, 96, x.getIntAttribute("split", 60));
+        std::snprintf(p.bName, NAME_LEN, "%s", bx->getStringAttribute("name", "Program").substring(0, NAME_LEN - 1).toRawUTF8());
+        for (int i = 0; i < NPARAM; i++)
+            p.b[i] = (int16_t)juce::jlimit(PARAMS[i].lo, PARAMS[i].hi, bx->getIntAttribute(PARAMS[i].id, PARAMS[i].def));
+        auto bc = juce::StringArray::fromTokens(bx->getStringAttribute("chord"), ",", "");
+        for (int i = 0; i < juce::jmin(bc.size(), CHORD_N); i++)
+            p.bChord[i] = (int8_t)juce::jlimit(0, 127, bc[i].getIntValue());
+    } else
+        p.mode = 0;
     return true;
 }
 
@@ -408,6 +467,7 @@ void Problem10Processor::getStateInformation(juce::MemoryBlock &destData)
         state.setProperty(pre + "chord", c.joinIntoString(","), nullptr);
         state.setProperty(pre + "program", program[part], nullptr);
     }
+    state.setProperty("bFromLayer", bFromLayer, nullptr);
     state.setProperty("uiScale", uiScale.load(), nullptr);
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("mpe", mpeOn.load(), nullptr);
@@ -435,6 +495,13 @@ void Problem10Processor::setStateInformation(const void *data, int sizeInBytes)
         program[part] = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty(pre + "program", part ? 2 : 1));
     }
     chordPending.store(2);
+    bFromLayer = (bool)state.getProperty("bFromLayer", false);
+    if (bFromLayer) {                            /* B as it came with A's program: what it is now counts as unedited */
+        juce::SpinLock::ScopedLockType lock(progLock);
+        layerB = live[1];
+        for (int i = 0; i < NPARAM; i++)
+            layerB.p[i] = (int16_t)value(1, i);
+    }
     if (state.hasProperty("uiScale")) {
         uiScale.store((float)state.getProperty("uiScale"));
         uiScaleSet.store((bool)state.getProperty("uiScaleSet", true));

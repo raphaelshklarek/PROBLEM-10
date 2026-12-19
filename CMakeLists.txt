@@ -96,6 +96,15 @@ target_include_directories(problem10_engine_tests PRIVATE dsp)
 add_test(NAME engine COMMAND problem10_engine_tests)
 
 # the editor's picture without a window (tools/snapshot.cpp): -DPROBLEM10_SNAPSHOT=ON
+option(PROBLEM10_PTEST "build the program tests" OFF)
+if(PROBLEM10_PTEST)
+    juce_add_console_app(Problem10ProgramTests PRODUCT_NAME "Problem10ProgramTests")
+    target_sources(Problem10ProgramTests PRIVATE tests/program_tests.cpp ${P10_SOURCES})
+    target_include_directories(Problem10ProgramTests PRIVATE dsp src common)
+    target_compile_definitions(Problem10ProgramTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0)
+    target_link_libraries(Problem10ProgramTests PRIVATE Problem10Data juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()
 option(PROBLEM10_SNAPSHOT "build Problem10Shot" OFF)
 if(PROBLEM10_SNAPSHOT)
     juce_add_console_app(Problem10Shot PRODUCT_NAME "Problem10Shot")

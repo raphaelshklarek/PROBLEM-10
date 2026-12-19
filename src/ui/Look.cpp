@@ -27,7 +27,7 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
-        store->t[4] = juce::Typeface::createSystemTypefaceFor(BinaryData::MichromaRegular_ttf, BinaryData::MichromaRegular_ttfSize);
+        store->t[4] = juce::Typeface::createSystemTypefaceFor(BinaryData::FugazOneRegular_ttf, BinaryData::FugazOneRegular_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
     return *store;
@@ -1399,25 +1399,21 @@ void drawWood(juce::Graphics &g, juce::Rectangle<float> r, float sc, int seed, b
         g.drawHorizontalLine((int)r.getY() + 1, r.getX(), r.getRight());
 }
 
-/* the name, printed on the panel like its legends: left edge and middle of r, the letters' height being r's. Michroma has
- * one thin weight, so its lines are thickened to stand beside the sections' bold titles. Returns where the print ends */
+/* the name, printed on the panel like its legends, in Fugaz One (slanted, as the maker's tag at the other end): left
+ * edge and middle of r, the letters' height being r's. Returns where the print ends */
 float drawName(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text)
 {
     using namespace juce;
-    const float more = r.getHeight() * 0.07f;   /* added to the lines' width, half on each side */
     GlyphArrangement ga;
-    ga.addLineOfText(font(Face::name, 100.0f).withExtraKerningFactor(0.05f), text, 0.0f, 0.0f);
+    ga.addLineOfText(font(Face::name, 100.0f).withExtraKerningFactor(0.04f), text, 0.0f, 0.0f);
     Path p;
     ga.createPath(p);
     auto b = p.getBounds();
-    const float k = (r.getHeight() - more) / b.getHeight();
-    p.applyTransform(AffineTransform::translation(-b.getX(), -b.getY()).scaled(k).translated(r.getX() + more * 0.5f, r.getY() + more * 0.5f));
-    Path line;
-    PathStrokeType(more, PathStrokeType::mitered).createStrokedPath(line, p, {}, 4.0f);
+    const float k = r.getHeight() / b.getHeight();
+    p.applyTransform(AffineTransform::translation(-b.getX(), -b.getY()).scaled(k).translated(r.getX(), r.getY()));
     g.setColour(col::legend);
     g.fillPath(p);
-    g.fillPath(line);
-    return r.getX() + b.getWidth() * k + more;
+    return r.getX() + b.getWidth() * k;
 }
 
 /* REEVES' knob scale: thin, long printed lines from under the cap outward; '-' and '+' at the ends of a bipolar one */

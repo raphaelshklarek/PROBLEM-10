@@ -457,8 +457,13 @@ juce::String Panel::infoLine() const
     const int v = proc.gvalue(G_VOICES), m = proc.gvalue(G_MODE);
     /* (a 20-character line, like the LCDs of the time: short words, the B program's name fills the rest) */
     juce::String s = v ? "10V" : "5 VOICES";
-    if (!v || m == MO_SINGLE)
+    if (!v || m == MO_SINGLE) {
+        /* UNISON: how many voices stack on each note (the VOICES knob), not only the polyphony */
+        const int part = proc.editPart();
+        if (proc.value(part, P_UNISON))
+            return "UNISON " + juce::String(proc.value(part, P_UNI_VOICES)) + " OF " + (v ? "10" : "5");
         return v ? "10 VOICES" : s;
+    }
     {
         s << (m == MO_LAYER ? " LAYER" : " SPLIT");
         if (m == MO_SPLIT) {

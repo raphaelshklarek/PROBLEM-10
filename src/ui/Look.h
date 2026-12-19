@@ -75,8 +75,6 @@ void drawPanelFace(juce::Graphics &, juce::Rectangle<float> r, float sc);
 void drawPlate(juce::Graphics &, juce::Rectangle<float> r, float radius, float sc);
 void drawEndCap(juce::Graphics &, juce::Rectangle<float> r, bool left);
 void drawLip(juce::Graphics &, juce::Rectangle<float> r);
-/* a few years of use over the print (px: a screen pixel in panel units; played: the knobs worn round most) */
-void drawWear(juce::Graphics &, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played);
 void drawScrew(juce::Graphics &, juce::Point<float> c, float r);
 void drawTag(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::legend);
 /* the name, F1VE: the 1 in the accent */

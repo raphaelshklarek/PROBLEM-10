@@ -861,85 +861,6 @@ void drawLip(juce::Graphics &g, juce::Rectangle<float> r)
     g.fillRect(r.withHeight(1.2f));
 }
 
-/* A few years of use, over the print: the coat rubbed glossy round the knobs played most, light scuffs, fine
- * scratches, a few chips at the edges, the print worn thin in pin-holes. Gentle: a cared-for instrument. Fixed seeds:
- * the same panel every time. */
-void drawWear(juce::Graphics &g, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played)
-{
-    using namespace juce;
-    Random rnd(4242);
-    auto P = [&](float mx, float my) { return Point<float>(r.getX() + mx * r.getWidth(), r.getY() + my * r.getHeight()); };
-    for (auto c : played) {
-        float rr = 30.0f + rnd.nextFloat() * 8.0f;
-        ColourGradient cg(Colours::white.withAlpha(0.0f), c.x, c.y, Colours::white.withAlpha(0.0f), c.x + rr * 1.6f, c.y, true);
-        cg.addColour(0.62, Colours::white.withAlpha(0.03f + 0.02f * rnd.nextFloat()));
-        g.setGradientFill(cg);
-        g.fillEllipse(Rectangle<float>(rr * 3.2f, rr * 3.2f).withCentre(c));
-        for (int k = 0; k < 10; k++) {
-            float a0 = rnd.nextFloat() * 6.283f, len = 0.3f + rnd.nextFloat() * 1.1f, rad = rr * (0.85f + rnd.nextFloat() * 0.6f);
-            Path p;
-            p.addCentredArc(c.x, c.y, rad, rad, 0.0f, a0, a0 + len, true);
-            g.setColour(Colour(0xffcfccc4).withAlpha(0.04f + 0.06f * rnd.nextFloat()));
-            g.strokePath(p, PathStrokeType(px));
-        }
-    }
-    for (int i = 0; i < 9; i++) {
-        auto c = P(rnd.nextFloat(), rnd.nextFloat());
-        float w = 30.0f + rnd.nextFloat() * 120.0f, h = w * (0.2f + rnd.nextFloat() * 0.3f), ang = rnd.nextFloat() * 3.14f;
-        Graphics::ScopedSaveState s(g);
-        g.addTransform(AffineTransform::rotation(ang, c.x, c.y));
-        float a = 0.02f + 0.035f * rnd.nextFloat();
-        g.setGradientFill(ColourGradient(Colour(0xff8a8780).withAlpha(a), c.x, c.y, Colour(0xff8a8780).withAlpha(0.0f), c.x + w * 0.5f, c.y, true));
-        g.fillEllipse(c.x - w * 0.5f, c.y - h * 0.5f, w, h);
-        for (int k = 0; k < 10; k++) {
-            float yy = c.y + (rnd.nextFloat() - 0.5f) * h * 0.8f, xx = c.x + (rnd.nextFloat() - 0.5f) * w * 0.6f;
-            g.setColour(Colour(0xff9a968c).withAlpha(a * 0.9f));
-            g.drawLine(xx - w * 0.2f, yy, xx + w * 0.2f, yy, px);
-        }
-    }
-    for (int i = 0; i < 90; i++) {                    /* (fewer scratches: a cared-for panel) */
-        auto a = P(rnd.nextFloat(), rnd.nextFloat());
-        float len = rnd.nextFloat() < 0.85f ? 4.0f + rnd.nextFloat() * 30.0f : 30.0f + rnd.nextFloat() * 120.0f;
-        float ang = rnd.nextFloat() < 0.6f ? -0.3f + rnd.nextFloat() * 0.6f : rnd.nextFloat() * 3.14f;
-        auto b = a + Point<float>(std::cos(ang), std::sin(ang)) * len;
-        Path p;
-        p.startNewSubPath(a);
-        p.quadraticTo((a + b) * 0.5f + Point<float>(rnd.nextFloat() - 0.5f, rnd.nextFloat() - 0.5f) * len * 0.15f, b);
-        float w = px * (1.0f + rnd.nextFloat() * 0.6f);
-        PathStrokeType st(w, PathStrokeType::curved, PathStrokeType::rounded);
-        g.setColour(Colours::black.withAlpha(0.16f));
-        g.strokePath(p, st, AffineTransform::translation(w * 0.7f, w * 0.7f));
-        g.setColour(Colour(0xffc4c1b8).withAlpha(len > 50.0f ? 0.03f + 0.035f * rnd.nextFloat() : 0.045f + 0.09f * rnd.nextFloat()));
-        g.strokePath(p, st);
-    }
-    for (int i = 0; i < 7; i++) {
-        float t = rnd.nextFloat();
-        int side = rnd.nextInt(2);
-        Point<float> c = side == 0 ? P(t, 0.0f) : P(t, 1.0f);
-        c.y += (side == 0 ? 1.0f : -1.0f) * rnd.nextFloat() * 3.0f;
-        Path chip;
-        int n = 7 + rnd.nextInt(4);
-        float s = 0.8f + rnd.nextFloat() * rnd.nextFloat() * 3.5f;
-        for (int k = 0; k < n; k++) {
-            float a = (float)k / (float)n * 6.283f;
-            auto q = c + Point<float>(std::cos(a), std::sin(a)) * s * (0.45f + rnd.nextFloat() * 0.7f);
-            k ? chip.lineTo(q) : chip.startNewSubPath(q);
-        }
-        chip.closeSubPath();
-        g.setColour(Colours::black.withAlpha(0.5f));
-        g.strokePath(chip, PathStrokeType(px * 1.4f));
-        g.setGradientFill(ColourGradient(Colour(0xffc8c9c4), c.x - s, c.y - s, Colour(0xff626360), c.x + s, c.y + s, false));
-        g.fillPath(chip);
-    }
-    const int n = (int)(r.getWidth() * r.getHeight() * 0.002f / jmax(0.25f, px));
-    for (int i = 0; i < n; i++) {
-        auto c = P(rnd.nextFloat(), rnd.nextFloat());
-        float s = px * (0.8f + rnd.nextFloat() * 1.4f);
-        g.setColour(Colour(0xff2a2b2e).withAlpha(0.4f + 0.5f * rnd.nextFloat()));
-        g.fillEllipse(c.x, c.y, s, s * (0.6f + rnd.nextFloat() * 0.8f));
-    }
-}
-
 void drawScrew(juce::Graphics &g, juce::Point<float> c, float rr)
 {
     using namespace juce;
@@ -1137,7 +1058,7 @@ void drawKnobWear(juce::Graphics &g, juce::Rectangle<float> r, KnobKind kind, in
     }
 }
 
-/* a key's: its soft-touch worn smooth (a faint shine) in the middle, grime at its foot, now and then a scuff */
+/* a key's: its soft-touch worn smooth (a faint shine) in the middle, darker at its foot */
 void drawButtonWear(juce::Graphics &g, juce::Rectangle<float> face, bool lit, int seed)
 {
     using namespace juce;
@@ -1150,12 +1071,6 @@ void drawButtonWear(juce::Graphics &g, juce::Rectangle<float> face, bool lit, in
     g.setGradientFill(ColourGradient(Colours::black.withAlpha(0.0f), 0.0f, face.getBottom() - face.getHeight() * 0.3f, Colours::black.withAlpha(0.18f * used), 0.0f,
                                      face.getBottom(), false));
     g.fillRect(face.withTop(face.getBottom() - face.getHeight() * 0.3f).reduced(1.5f, 0.0f));
-    if (rnd.nextFloat() < 0.35f * used + 0.1f) {
-        float x = face.getX() + face.getWidth() * (0.2f + 0.6f * rnd.nextFloat()), y = face.getY() + face.getHeight() * (0.25f + 0.5f * rnd.nextFloat());
-        float len = 2.0f + rnd.nextFloat() * 5.0f, ang = (rnd.nextFloat() - 0.5f) * 1.2f;
-        g.setColour(Colours::white.withAlpha(0.10f + 0.08f * rnd.nextFloat()));
-        g.drawLine(x, y, x + std::cos(ang) * len, y + std::sin(ang) * len, 0.6f);
-    }
 }
 
 /* ------------------------------------------------------------------------- the lamp in the metal --- */

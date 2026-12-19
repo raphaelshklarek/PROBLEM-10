@@ -6,11 +6,10 @@
  * (5 / 10, SINGLE / LAYER / SPLIT, which part the panel edits, the split point), and the program's name in a display.
  * Black powder coat, walnut cheeks, everything that lights in amber. */
 #pragma once
-#include "TipsText.h"
-#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "ui/Look.h"
 #include "SectionZoom.h"
+#include "SwtdHelp.h"
 #include "SwtdWelcome.h"
 
 namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, kept between windows */
@@ -37,7 +36,7 @@ public:
     juce::String segText(bool dots[3]) const;
     juce::String nameLine() const;
     juce::String infoLine() const;
-    void programMenu(juce::Rectangle<int> screen);
+    void programMenu(juce::Component &display);
     void stepProgram(int d);
     void writeDialog();
 
@@ -60,7 +59,6 @@ private:
     std::vector<Legend> legends;
     std::vector<Frame> frames;
     std::vector<juce::Rectangle<float>> groupLines;   /* the thin brackets under SHAPE / DESTINATION groups */
-    std::vector<juce::Point<float>> played;          /* (the knobs turned most: their wear) */
 
     juce::String shownLabel, shownValue, msg;
     swtd::ParamWatch watch;                      /* (MIDI learn, host automation: shown as if turned by hand) */
@@ -68,6 +66,7 @@ private:
     juce::Image sheen;
     float sheenDensity = 0.0f;
     p10ui::Look look;
+    std::unique_ptr<juce::LookAndFeel> menuLook;   /* the program list's */
     std::vector<std::unique_ptr<juce::Component>> comps;
     std::vector<Live *> live;
     juce::Image background;
@@ -91,9 +90,14 @@ private:
     juce::SharedResourcePointer<p10ui::UiResources> resources;   // (before the panel: freed after it)
     Problem10Panel panel;
     szoom::Driver zoom{*this, panel, (float)Problem10Panel::W, (float)Problem10Panel::H, p10ui::col::legend, p10ui::col::legend, &panel.sharp};
-    swtd::Tips tips{this, "problem10", kTips};
-    swtd::ValueEntry values{this, tips};
-    swtd::HelpButton help{"problem10"};
+    /* no tooltips: only their finder, by which Cmd-click (typing a value) knows the control under the mouse */
+    struct Finder : swtd::Tips {
+        explicit Finder(juce::Component *ed) : swtd::Tips(ed, "problem10", NONE) {}
+        juce::String getTipFor(juce::Component &) override { return {}; }
+        static constexpr swtd::TipText NONE[1] = {{"", ""}};
+    };
+    Finder finder{this};
+    swtd::ValueEntry values{this, finder};
     std::unique_ptr<welcome::Card> welcomeCard;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Problem10Editor)
 };

@@ -131,7 +131,7 @@ public:
             panel.touch(label, p);
         }
     }
-    swtd::Found tip()
+    swtd::Found found()
     {
         swtd::Found f;
         f.param = target();
@@ -211,7 +211,7 @@ public:
             repaint();
         }
     }
-    swtd::Found tip()
+    swtd::Found found()
     {
         swtd::Found f;
         f.param = param ? param() : nullptr;
@@ -295,11 +295,126 @@ private:
     bool dots[3] = {};
 };
 
+/* ------------------------------------------------- the character display: 5x8 dot cells, 20 to a line --- */
+constexpr int LCD_COLS = 20;
+constexpr float LCD_MARGIN = 9.0f;                           /* (from the display's edge to its first dot) */
+static float lcdPitch(float displayWidth) { return (displayWidth - 2.0f * LCD_MARGIN) / (LCD_COLS * 6.0f - 1.0f); }
+
+/* a line of it: the unlit dots faintly there, no dot quite like its neighbour. dark: dark dots on a lit line */
+static void drawLcdLine(juce::Graphics &g, const juce::String &t, float x0, float y0, float pitch, float bright, int row, bool dark = false)
+{
+    using namespace juce;
+    const float dot = pitch * 0.82f;
+    auto hash = [](uint32_t v) { v ^= v >> 13; v *= 0x5bd1e995u; v ^= v >> 15; return (float)(v & 1023u) / 1023.0f; };
+    for (int cc = 0; cc < LCD_COLS; cc++) {
+        juce_wchar ch = cc < t.length() ? t[cc] : ' ';
+        if (ch == 0x2026) ch = '.';
+        const uint8_t *gl = (ch >= 32 && ch <= 126) ? lcd::FONT[ch - 32] : lcd::FONT[0];
+        float cellBright = bright * (0.86f + 0.14f * hash((uint32_t)(row * 97 + cc * 31 + 7)));
+        for (int x = 0; x < 5; x++)
+            for (int y = 0; y < 8; y++) {
+                bool on = (gl[x] >> y) & 1;
+                uint32_t id = (uint32_t)((row * LCD_COLS + cc) * 64 + x * 8 + y);
+                float h1 = hash(id * 2654435761u), h2 = hash(id * 40503u + 17u);
+                auto d = Rectangle<float>(dot * (0.9f + 0.14f * h2), dot * (0.9f + 0.14f * h1))
+                             .withCentre({x0 + ((float)(cc * 6 + x) + 0.5f) * pitch + (h1 - 0.5f) * pitch * 0.12f,
+                                          y0 + ((float)y + 0.5f) * pitch + (h2 - 0.5f) * pitch * 0.12f});
+                if (dark) {
+                    if (on) {
+                        g.setColour(Colour(0xff120a02));
+                        g.fillRoundedRectangle(d, dot * 0.28f);
+                    }
+                } else if (on) {
+                    float lv = cellBright * (0.72f + 0.28f * h1);
+                    g.setColour(col::oled.withAlpha(0.20f * lv));          /* the light bleeding into the glass */
+                    g.fillEllipse(d.expanded(pitch * 0.45f));
+                    g.setColour(col::oled.withMultipliedBrightness(0.80f + 0.20f * lv).withAlpha(0.55f + 0.45f * lv));
+                    g.fillRoundedRectangle(d, dot * 0.28f);
+                } else {
+                    g.setColour(col::oled.withAlpha(0.035f + 0.03f * h1));  /* the dead dots, just there */
+                    g.fillRoundedRectangle(d, dot * 0.28f);
+                }
+            }
+    }
+}
+
+/* the program list: the display folded down - its glass, its characters, its width. The line under the mouse is lit
+ * with dark dots, the program that plays has a > before it */
+class LcdMenuLook : public Look
+{
+public:
+    explicit LcdMenuLook(int displayWidth) : width(displayWidth), pitch(lcdPitch((float)displayWidth))
+    {
+        setColour(juce::PopupMenu::backgroundColourId, juce::Colour(0xff050302));
+        setColour(juce::PopupMenu::textColourId, col::oled);
+    }
+    int getPopupMenuBorderSizeWithOptions(const juce::PopupMenu::Options &) override { return BORDER; }
+    void drawPopupMenuBackgroundWithOptions(juce::Graphics &g, int w, int h, const juce::PopupMenu::Options &) override
+    {
+        using namespace juce;
+        auto r = Rectangle<float>((float)w, (float)h);
+        g.fillAll(Colour(0xff050302));
+        g.setGradientFill(ColourGradient(col::oled.withAlpha(0.07f), r.getCentreX(), r.getCentreY(), col::oled.withAlpha(0.0f), r.getCentreX(), r.getBottom(), true));
+        g.fillRect(r);
+        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f), 0.0f, 0.0f, Colours::white.withAlpha(0.0f), 0.0f, jmin(40.0f, r.getHeight()), false));
+        g.fillRect(r);
+        g.setColour(Colours::black);
+        g.drawRect(r, 1.2f);
+        g.setColour(Colours::white.withAlpha(0.10f));
+        g.drawRect(r.reduced(1.2f), 0.6f);
+    }
+    void getIdealPopupMenuItemSizeWithOptions(const juce::String &, bool separator, int, int &w, int &h, const juce::PopupMenu::Options &) override
+    {
+        w = width - 2 * BORDER;
+        h = separator ? 9 : LINE;
+    }
+    void getIdealPopupMenuSectionHeaderSizeWithOptions(const juce::String &, int, int &w, int &h, const juce::PopupMenu::Options &) override
+    {
+        w = width - 2 * BORDER;
+        h = LINE;
+    }
+    void drawPopupMenuSectionHeaderWithOptions(juce::Graphics &g, const juce::Rectangle<int> &area, const juce::String &name,
+                                               const juce::PopupMenu::Options &) override
+    {
+        line(g, area.toFloat(), name, 0.42f, false);
+    }
+    void drawPopupMenuItemWithOptions(juce::Graphics &g, const juce::Rectangle<int> &area, bool highlighted, const juce::PopupMenu::Item &item,
+                                      const juce::PopupMenu::Options &) override
+    {
+        auto r = area.toFloat();
+        if (item.isSeparator) {
+            g.setColour(col::oled.withAlpha(0.28f));
+            g.fillRect(r.withSizeKeepingCentre((float)width - 2.0f * LCD_MARGIN, 1.0f));
+            return;
+        }
+        if (highlighted) {
+            g.setColour(col::oled);
+            g.fillRoundedRectangle(r.reduced((float)BORDER, 0.5f), 2.0f);
+        }
+        line(g, r, (item.isTicked ? "> " : "  ") + item.text, item.isTicked ? 1.0f : 0.80f, highlighted);
+    }
+
+private:
+    static constexpr int BORDER = 4, LINE = 20;
+    void line(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &t, float bright, bool dark) const
+    {
+        /* (JUCE gives a program the list's full width, a header one inset at both sides: the characters in one grid) */
+        const float inset = ((float)width - r.getWidth()) * 0.5f;
+        drawLcdLine(g, t, LCD_MARGIN - inset, r.getCentreY() - pitch * 4.0f, pitch, bright, t.length(), dark);
+    }
+    const int width;
+    const float pitch;
+};
+
 /* ---------------------------------------------------- the program's name: amber behind smoked glass --- */
 class NameBox : public juce::Component, public Panel::Live
 {
 public:
-    explicit NameBox(Panel &p) : panel(p) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+    explicit NameBox(Panel &p) : panel(p)
+    {
+        setComponentID("name");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
     void paint(juce::Graphics &g) override
     {
         using namespace juce;
@@ -311,43 +426,10 @@ public:
             g.setGradientFill(gl);
             g.fillRoundedRectangle(r.reduced(2.0f), 3.0f);
         }
-        /* a 2 x 20 character LCD of the time: 5x8 dot cells, the unlit dots faintly there, no dot quite like its neighbour */
-        const int COLS = 20, ROWS = 2;
-        auto in = r.reduced(9.0f, 6.0f);
-        float px = in.getWidth() / (COLS * 6.0f - 1.0f), py = in.getHeight() / (ROWS * 9.0f - 1.0f);
-        float pitch = jmin(px, py);
-        float x0 = in.getX() + (in.getWidth() - pitch * (COLS * 6.0f - 1.0f)) * 0.5f;
-        float y0 = in.getY() + (in.getHeight() - pitch * (ROWS * 9.0f - 1.0f)) * 0.5f;
-        const float dot = pitch * 0.82f;
-        auto hash = [](uint32_t v) { v ^= v >> 13; v *= 0x5bd1e995u; v ^= v >> 15; return (float)(v & 1023u) / 1023.0f; };
-        for (int row = 0; row < ROWS; row++) {
-            String t = row == 0 ? line1 : line2;
-            for (int cc = 0; cc < COLS; cc++) {
-                juce_wchar ch = cc < t.length() ? t[cc] : ' ';
-                if (ch == 0x2026) ch = '.';
-                const uint8_t *gl = (ch >= 32 && ch <= 126) ? lcd::FONT[ch - 32] : lcd::FONT[0];
-                float cellBright = (row == 0 ? 1.0f : 0.78f) * (0.86f + 0.14f * hash((uint32_t)(row * 97 + cc * 31 + 7)));
-                for (int x = 0; x < 5; x++)
-                    for (int y = 0; y < 8; y++) {
-                        bool on = (gl[x] >> y) & 1;
-                        uint32_t id = (uint32_t)((row * COLS + cc) * 64 + x * 8 + y);
-                        float h1 = hash(id * 2654435761u), h2 = hash(id * 40503u + 17u);
-                        auto d = Rectangle<float>(dot * (0.9f + 0.14f * h2), dot * (0.9f + 0.14f * h1))
-                                     .withCentre({x0 + ((float)(cc * 6 + x) + 0.5f) * pitch + (h1 - 0.5f) * pitch * 0.12f,
-                                                  y0 + ((float)(row * 9 + y) + 0.5f) * pitch + (h2 - 0.5f) * pitch * 0.12f});
-                        if (on) {
-                            float lv = cellBright * (0.72f + 0.28f * h1);
-                            g.setColour(col::oled.withAlpha(0.20f * lv));          /* the light bleeding into the glass */
-                            g.fillEllipse(d.expanded(pitch * 0.45f));
-                            g.setColour(col::oled.withMultipliedBrightness(0.80f + 0.20f * lv).withAlpha(0.55f + 0.45f * lv));
-                            g.fillRoundedRectangle(d, dot * 0.28f);
-                        } else {
-                            g.setColour(col::oled.withAlpha(0.035f + 0.03f * h1));  /* the dead dots, just there */
-                            g.fillRoundedRectangle(d, dot * 0.28f);
-                        }
-                    }
-            }
-        }
+        /* a 2 x 20 character LCD of the time */
+        const float pitch = lcdPitch(r.getWidth()), y0 = r.getCentreY() - pitch * 8.5f;
+        drawLcdLine(g, line1, LCD_MARGIN, y0, pitch, 1.0f, 0);
+        drawLcdLine(g, line2, LCD_MARGIN, y0 + pitch * 9.0f, pitch, 0.78f, 1);
         glassOver(g, r);
     }
     void poll() override
@@ -359,7 +441,7 @@ public:
             repaint();
         }
     }
-    void mouseDown(const juce::MouseEvent &) override { panel.programMenu(getScreenBounds()); }
+    void mouseDown(const juce::MouseEvent &) override { panel.programMenu(*this); }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         if (w.deltaY != 0.0f)
@@ -484,9 +566,13 @@ void Panel::stepProgram(int d)
     proc.setCurrentProgram(((proc.getCurrentProgram() + d) % n + n) % n);
 }
 
-void Panel::programMenu(juce::Rectangle<int> screen)
+/* the list opens right under the display, as wide as it (the menu scales along with the window) */
+void Panel::programMenu(juce::Component &display)
 {
+    if (menuLook == nullptr)
+        menuLook = std::make_unique<LcdMenuLook>(display.getWidth());
     juce::PopupMenu m;
+    m.setLookAndFeel(menuLook.get());
     m.addSectionHeader("FACTORY");
     for (int i = 0; i < NFACTORY; i++)
         m.addItem(i + 1, FACTORY[i].name, true, proc.getCurrentProgram() == i);
@@ -504,10 +590,12 @@ void Panel::programMenu(juce::Rectangle<int> screen)
     }
     m.addSeparator();
     m.addItem(10001, "Write program...");
-    m.addItem(10002, "Open program folder");
-    m.addItem(10003, "Read the folder again");
+    m.addItem(10002, "Open folder");
+    m.addItem(10003, "Reload folder");
     juce::Component::SafePointer<Panel> sp(this);
-    m.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(screen), [sp](int r) {
+    m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(display)
+                        .withTargetScreenArea(display.getScreenBounds().translated(1, 0))   /* (JUCE rounds the scaled place down) */
+                        .withDeletionCheck(*this).withMaximumNumColumns(1), [sp](int r) {
         if (sp == nullptr || r <= 0)
             return;
         if (r == 10001)
@@ -663,8 +751,6 @@ void Panel::build()
         for (int i = 0; i < 4; i++)
             knob(P(P_FA + i), N[i], c[(size_t)i + 1], T2);
         legend("ENVELOPE", c[0], T2 + CY, 70.0f, 10.0f);
-        played.push_back({c[1], T1 + CY});
-        played.push_back({c[2], T1 + CY});
     }
     {
         frame(R0, R1, T1, FH, "VOICES");
@@ -840,7 +926,6 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
     }
     for (auto c : {face.getTopLeft(), face.getTopRight(), face.getBottomLeft(), face.getBottomRight()})
         drawScrew(g, c + Point<float>(c.x < W * 0.5f ? 10.0f : -10.0f, c.y < H * 0.5f ? 10.0f : -10.0f), 4.2f);
-    drawWear(g, face, 1.0f / jmax(1.0f, sc), played);
     for (auto &f : frames)
         drawSection(g, f.r, f.title);
     g.setColour(col::line.withAlpha(0.75f));
@@ -935,15 +1020,12 @@ Problem10Editor::Problem10Editor(Problem10Processor &p) : AudioProcessorEditor(&
     s = juce::jlimit(0.4, fit, s);
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
-    help.withManual(kManual, "PROBLEM 10");
-    addAndMakeVisible(help);
-    help.place(0.5f, 0.886f, 0.016f);   /* ? and Ko-fi: in the bottom strip's middle, level with the tag */
     swtd::fitToScreen(*this);
-    tips.setFinder([](juce::Component &c, juce::Point<int>) -> swtd::Found {
+    finder.setFinder([](juce::Component &c, juce::Point<int>) -> swtd::Found {
         if (auto *k = dynamic_cast<Knob *>(&c))
-            return k->tip();
+            return k->found();
         if (auto *b = dynamic_cast<Btn *>(&c))
-            return b->tip();
+            return b->found();
         return {};
     });
     if (welcome::pending("PROBLEM10")) {
@@ -967,7 +1049,6 @@ void Problem10Editor::resized()
 {
     if (welcomeCard != nullptr)
         welcomeCard->setBounds(getLocalBounds());
-    help.place(0.5f, 0.886f, 0.016f);
     float s = (float)getWidth() / (float)Problem10Panel::W;
     zoom.resized();
     if (!sized)

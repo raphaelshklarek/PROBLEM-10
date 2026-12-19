@@ -4,6 +4,7 @@ The newest first. Pull requests put their notes under the Unreleased heading, ea
 
 ## Unreleased
 
+## 1.3
 - LAYER and SPLIT are saved with the program, with the split point and the B program inside it: a single program switches the layer off, a layered one switches it on
 
 ## 1.2

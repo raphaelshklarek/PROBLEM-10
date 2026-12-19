@@ -68,6 +68,13 @@ struct Program {
     char name[NAME_LEN];
     int16_t p[NPARAM];
     int8_t chord[CHORD_N];                /* CHORD MEMORY: the notes over the lowest (-1: none) */
+    /* LAYER / SPLIT belong to the program, as on the Prophet-10: the mode, the split point and the second
+       program (B) travel with it; a program written as SINGLE switches a layer off when loaded */
+    int8_t mode;                          /* 0 single, 1 layer, 2 split */
+    int8_t split;
+    char bName[NAME_LEN];
+    int16_t b[NPARAM];
+    int8_t bChord[CHORD_N];
 };
 void programInit(Program &p);              /* the basic program: oscillator A's sawtooth, the filter open */
 int chordCount(const Program &p);

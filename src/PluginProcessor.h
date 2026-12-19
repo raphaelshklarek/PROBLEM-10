@@ -103,6 +103,9 @@ private:
     void handleMidi(const juce::MidiMessage &m);
     void clearHeld();
     void applyProgram(int part, const p10::Program &p);
+    void applyLayer(const p10::Program &p);    /* a program loaded into A: its mode, split and B with it */
+    bool bFromLayer = false;                    /* B came with A's layer/split program (compare edits with layerB) */
+    p10::Program layerB;
     const p10::Program &storedProgram(int index) const;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static void programToXml(const p10::Program &p, juce::XmlElement &x);

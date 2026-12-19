@@ -1,14 +1,36 @@
 # Notes for working on PROBLEM 10
 
-## Working rules (several chats work on these repos at the same time)
+Raphael's continuation of swtdr34mz's PROBLEM 10, for his own use on his own Mac. There are no public releases.
 
-- Before you start: list the open PRs (`gh api repos/swtdr34mz-afk/<repo>/pulls?state=open --jq '.[]|[.number,.title]'`).
-  If one already covers the same topic, build on its branch instead of opening a second PR.
-- Notes go only under `## Unreleased` in CHANGES.md, one point per line (`[minor]` / `[major]` on a line for a bigger
-  step, `<!-- no-announce -->` for no Discord post). Never touch VERSION: the release sets it after the merge.
-- Shared code (`src/SwtdHelp.h`) belongs in swtdr34mz-afk/swtd-common; don't change one plugin's copy on its own.
-- Open the PR when the work is done (a draft while you are still pushing) and stop there: `automerge` merges it once
-  the build (Mac included) is green, and the release follows by itself. Don't poll or wait; react only to a red
-  build. The label `hold` keeps a PR from merging.
-- A change for many repos: try it on one repo first, see it green, then roll it out.
-- Save tokens: short outputs (`--jq`, `tail`), no long logs, nothing checked twice.
+## What stays
+
+- **No rebrand:** the name PROBLEM 10, the swtdr34mz tag on the panel, the company name, bundle ID and plugin codes
+  (`Swtd` / `Pb10`), the Ko-fi button and all copyright / MPL-2.0 notices.
+- **Never change or remove host parameter IDs** (`dsp/Params.*`; part B = `B_` + id): saved Live sets and the Push layout depend
+  on them.
+
+## Working rules
+
+- Work on a branch. Commit locally; push or merge only when Raphael says so. He judges sound and look in Live first.
+- Notes go under `## Unreleased` in CHANGES.md, one point per line. Change VERSION only when he asks.
+- `origin` is our fork, `upstream` the original. Never push or open pull requests to `upstream`. When creating a PR with `gh`,
+  name our repo (`-R raphaelshklarek/PROBLEM-10`): by default `gh` may pick the original.
+- `common/` is a submodule from our fork of swtd-common. A change there is its own commit in that repo, pushed before
+  the new submodule pointer is.
+- `HANDOFF.md` is the original developer's design notes (German): background, not rules.
+
+## Build, test, install
+
+    cmake -B build -DCMAKE_BUILD_TYPE=Release -DPROBLEM10_PTEST=ON -DPROBLEM10_SNAPSHOT=ON
+    cmake --build build --config Release --parallel 8
+    build/problem10_engine_tests
+
+- **Program tests and the snapshot tool write to the home folder.** Run them with `HOME` and `CFFIXED_USER_HOME` set to a throwaway
+  folder that has `Documents` and `Library` in it, never against his real programs in `~/Documents/swtdr34mz`:
+  - `build/Problem10ProgramTests_artefacts/Release/Problem10ProgramTests`
+  - `build/Problem10Shot_artefacts/Release/Problem10Shot out.png 1` (a picture of the panel)
+- **Install** only when he says so and Live is closed. Copy the bundle from `build/Problem10_artefacts/Release/`, sign the copy
+  (`codesign --force --deep -s - <bundle>`; the build leaves it without a valid signature), then replace:
+  - `/Library/Audio/Plug-Ins/VST3/SWTDR34MZ/PROBLEM 10.vst3`
+  - `/Library/Audio/Plug-Ins/Components/PROBLEM 10.component`, then check it with `auval -v aumu Pb10 Swtd`
+- The original 1.3 is kept in `~/Music/Plugin builds/PROBLEM 10/`. Don't touch it.

@@ -22,7 +22,7 @@ const juce::Colour panel{0xff1b1b1d}, plate{0xff1d1e21}, plateDark{0xff111214}, 
     line{0xffd6d3cb}, orange{0xffffa526}, red{0xffffa526}, oledBg{0xff050302}, oled{0xffffc46a}, oledDim{0xff6b4a22};
 }
 
-enum class Face { label, title, logo, mono };
+enum class Face { label, title, logo, mono, name };   /* name: Michroma, for the instrument's name alone */
 
 /* the fonts and the tag: they live while an editor is open (a SharedResourcePointer in each) */
 struct UiResources

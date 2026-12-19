@@ -5,7 +5,7 @@ Raphael's continuation of swtdr34mz's PROBLEM 10, for his own use on his own Mac
 ## What stays
 
 - **No rebrand:** the name PROBLEM 10, the swtdr34mz tag on the panel, the company name, bundle ID and plugin codes
-  (`Swtd` / `Pb10`), the Ko-fi button and all copyright / MPL-2.0 notices.
+  (`Swtd` / `Pb10`) and all copyright / MPL-2.0 notices.
 - **Never change or remove host parameter IDs** (`dsp/Params.*`; part B = `B_` + id): saved Live sets and the Push layout depend
   on them.
 
@@ -29,8 +29,9 @@ Raphael's continuation of swtdr34mz's PROBLEM 10, for his own use on his own Mac
 - **Program tests and the snapshot tool write to the home folder.** Run them with `HOME` and `CFFIXED_USER_HOME` set to a throwaway
   folder that has `Documents` and `Library` in it, never against his real programs in `~/Documents/swtdr34mz`:
   - `build/Problem10ProgramTests_artefacts/Release/Problem10ProgramTests`
-  - `build/Problem10Shot_artefacts/Release/Problem10Shot out.png 1` (a picture of the panel)
-- **Install** only when he says so and Live is closed. Copy the bundle from `build/Problem10_artefacts/Release/`, sign the copy
+  - `build/Problem10Shot_artefacts/Release/Problem10Shot out.png 1` (a picture of the panel), or
+    `Problem10Shot menu out.png [window width]` (the open program list, and where it sits under the display)
+- **Install** every finished build without asking (Raphael, 2026-12-20), once the tests pass and only while Live is closed. Copy the bundle from `build/Problem10_artefacts/Release/`, sign the copy
   (`codesign --force --deep -s - <bundle>`; the build leaves it without a valid signature), then replace:
   - `/Library/Audio/Plug-Ins/VST3/SWTDR34MZ/PROBLEM 10.vst3`
   - `/Library/Audio/Plug-Ins/Components/PROBLEM 10.component`, then check it with `auval -v aumu Pb10 Swtd`

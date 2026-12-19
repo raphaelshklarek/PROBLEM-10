@@ -3,7 +3,9 @@
 The newest first. Pull requests put their notes under the Unreleased heading, each point on one line, and leave VERSION alone.
 
 ## Unreleased
-- Panel: the name is printed on the panel like the other legends, instead of on a sticker
+- Panel: the name is printed on the panel, in Fugaz One, instead of on a sticker
+- Panel: no scratches, scuffs or chips; the ? and Ko-fi buttons and the tooltips are gone (Cmd-click still types a value)
+- The program list looks like the display and opens right under it, as wide as it
 
 ## 1.3
 - LAYER and SPLIT are saved with the program, with the split point and the B program inside it: a single program switches the layer off, a layered one switches it on

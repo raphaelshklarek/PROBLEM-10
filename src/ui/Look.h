@@ -22,7 +22,7 @@ const juce::Colour panel{0xff1b1b1d}, plate{0xff1d1e21}, plateDark{0xff111214}, 
     line{0xffd6d3cb}, orange{0xffffa526}, red{0xffffa526}, oledBg{0xff050302}, oled{0xffffc46a}, oledDim{0xff6b4a22};
 }
 
-enum class Face { label, title, logo, mono };
+enum class Face { label, title, logo, mono, name };   /* name: Fugaz One, for the instrument's name alone */
 
 /* the fonts and the tag: they live while an editor is open (a SharedResourcePointer in each) */
 struct UiResources
@@ -75,8 +75,6 @@ void drawPanelFace(juce::Graphics &, juce::Rectangle<float> r, float sc);
 void drawPlate(juce::Graphics &, juce::Rectangle<float> r, float radius, float sc);
 void drawEndCap(juce::Graphics &, juce::Rectangle<float> r, bool left);
 void drawLip(juce::Graphics &, juce::Rectangle<float> r);
-/* a few years of use over the print (px: a screen pixel in panel units; played: the knobs worn round most) */
-void drawWear(juce::Graphics &, juce::Rectangle<float> r, float px, const std::vector<juce::Point<float>> &played);
 void drawScrew(juce::Graphics &, juce::Point<float> c, float r);
 void drawTag(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::legend);
 /* the name, F1VE: the 1 in the accent */

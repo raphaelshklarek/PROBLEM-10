@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (PROBLEM 10) */
 /* A picture of the editor (a PNG), without a window: for checking the panel's drawing.
- *   Problem10Shot out.png [scale] [zoom x y w h: a part of the panel, magnified]  */
+ *   Problem10Shot out.png [scale] [zoom x y w h: a part of the panel, magnified]
+ *   Problem10Shot menu out.png [window width]: the program list open under its display (writes two programs: run it in a throwaway home) */
 #include "PluginEditor.h"
 
 int main(int argc, char **argv)
@@ -20,6 +21,12 @@ int main(int argc, char **argv)
         return 0;
     }
     Problem10Processor proc;
+    const bool menu = out == "menu" && argc > 2;
+    if (menu) {
+        proc.writeProgram(0, "Warm Brass");
+        proc.writeProgram(0, "A very long program name");
+        proc.setCurrentProgram(1);
+    }
     juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("PROBLEM10").getChildFile("welcome.txt").replaceWithText("seen");
     proc.setGlobal(p10::G_MODE, p10::MO_LAYER);   /* (the voices block lit as it would be in use) */
     std::unique_ptr<juce::AudioProcessorEditor> ed(proc.createEditor());
@@ -29,6 +36,40 @@ int main(int argc, char **argv)
             for (auto *k : pn->getChildren())
                 if (auto *lv = dynamic_cast<Problem10Panel::Live *>(k))
                     lv->poll();
+    if (menu) {
+        if (argc > 3)
+            ed->setSize(std::atoi(argv[3]), std::atoi(argv[3]) * Problem10Panel::H / Problem10Panel::W);
+        ed->addToDesktop(0);
+        ed->setTopLeftPosition(0, 60);
+        ed->setVisible(true);
+        juce::Component *box = nullptr;
+        for (auto *c : ed->getChildren())
+            if (auto *pn = dynamic_cast<Problem10Panel *>(c))
+                if ((box = pn->findChildWithID("name")) != nullptr)
+                    pn->programMenu(*box);
+        auto *w = juce::Component::getCurrentlyModalComponent();
+        if (box == nullptr || w == nullptr)
+            return 1;
+        auto b = box->getScreenBounds(), m = w->getScreenBounds();
+        std::printf("display x %d..%d bottom %d | list x %d..%d top %d, %d high\n", b.getX(), b.getRight(), b.getBottom(), m.getX(), m.getRight(),
+                    m.getY(), m.getHeight());
+        for (int i = 0; i < 3; i++)   /* (the third program as if under the mouse) */
+            w->keyPressed(juce::KeyPress(juce::KeyPress::downKey));
+        auto area = b.getUnion(m).expanded(60, 20);
+        juce::Image pic(juce::Image::RGB, area.getWidth() * 3, area.getHeight() * 3, true);
+        for (juce::Component *c : {(juce::Component *)ed.get(), w}) {
+            auto at = c->getScreenBounds();
+            juce::Graphics g(pic);
+            auto k = (float)at.getWidth() / (float)c->getWidth();
+            g.addTransform(juce::AffineTransform::scale(k).translated((float)(at.getX() - area.getX()), (float)(at.getY() - area.getY())).scaled(3.0f));
+            c->paintEntireComponent(g, true);
+        }
+        juce::PopupMenu::dismissAllActiveMenus();
+        juce::File(argv[2]).deleteFile();
+        juce::FileOutputStream os{juce::File(argv[2])};
+        juce::PNGImageFormat().writeImageToStream(pic, os);
+        return 0;
+    }
     juce::Image img(juce::Image::RGB, (int)(Problem10Panel::W * scale), (int)(Problem10Panel::H * scale), true);
     {
         juce::Graphics g(img);

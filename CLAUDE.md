@@ -11,7 +11,8 @@ Raphael's continuation of swtdr34mz's PROBLEM 10, for his own use on his own Mac
 
 ## Working rules
 
-- Work on a branch. Commit locally; push or merge only when Raphael says so. He judges sound and look in Live first.
+- Work on a branch. Commits may be pushed to our fork without asking (Raphael, 2026-12-20). Merge into `main` once he's happy
+  with the change; he judges sound and look in Live first.
 - Notes go under `## Unreleased` in CHANGES.md, one point per line. Change VERSION only when he asks.
 - `origin` is our fork, `upstream` the original. Never push or open pull requests to `upstream`. When creating a PR with `gh`,
   name our repo (`-R raphaelshklarek/PROBLEM-10`): by default `gh` may pick the original.

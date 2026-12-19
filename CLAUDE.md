@@ -30,7 +30,8 @@ Raphael's continuation of swtdr34mz's PROBLEM 10, for his own use on his own Mac
   folder that has `Documents` and `Library` in it, never against his real programs in `~/Documents/swtdr34mz`:
   - `build/Problem10ProgramTests_artefacts/Release/Problem10ProgramTests`
   - `build/Problem10Shot_artefacts/Release/Problem10Shot out.png 1` (a picture of the panel), or
-    `Problem10Shot menu out.png [window width]` (the open program list, and where it sits under the display)
+    `Problem10Shot menu out.png [window width]` (the open program list, and where it sits under the display), or
+    `Problem10Shot write out.png` (the write window; also tests typing, Enter and Esc)
 - **Install** every finished build without asking (Raphael, 2026-12-20), once the tests pass and only while Live is closed. Copy the bundle from `build/Problem10_artefacts/Release/`, sign the copy
   (`codesign --force --deep -s - <bundle>`; the build leaves it without a valid signature), then replace:
   - `/Library/Audio/Plug-Ins/VST3/SWTDR34MZ/PROBLEM 10.vst3`

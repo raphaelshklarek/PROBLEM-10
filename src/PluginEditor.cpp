@@ -338,6 +338,22 @@ static void drawLcdLine(juce::Graphics &g, const juce::String &t, float x0, floa
     }
 }
 
+/* the glass of what folds down from the display */
+static void lcdGlass(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    using namespace juce;
+    g.setColour(Colour(0xff050302));
+    g.fillRect(r);
+    g.setGradientFill(ColourGradient(col::oled.withAlpha(0.07f), r.getCentreX(), r.getCentreY(), col::oled.withAlpha(0.0f), r.getCentreX(), r.getBottom(), true));
+    g.fillRect(r);
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f), 0.0f, 0.0f, Colours::white.withAlpha(0.0f), 0.0f, jmin(40.0f, r.getHeight()), false));
+    g.fillRect(r);
+    g.setColour(Colours::black);
+    g.drawRect(r, 1.2f);
+    g.setColour(Colours::white.withAlpha(0.10f));
+    g.drawRect(r.reduced(1.2f), 0.6f);
+}
+
 /* the program list: the display folded down - its glass, its characters, its width. The line under the mouse is lit
  * with dark dots, the program that plays has a > before it */
 class LcdMenuLook : public Look
@@ -351,17 +367,7 @@ public:
     int getPopupMenuBorderSizeWithOptions(const juce::PopupMenu::Options &) override { return BORDER; }
     void drawPopupMenuBackgroundWithOptions(juce::Graphics &g, int w, int h, const juce::PopupMenu::Options &) override
     {
-        using namespace juce;
-        auto r = Rectangle<float>((float)w, (float)h);
-        g.fillAll(Colour(0xff050302));
-        g.setGradientFill(ColourGradient(col::oled.withAlpha(0.07f), r.getCentreX(), r.getCentreY(), col::oled.withAlpha(0.0f), r.getCentreX(), r.getBottom(), true));
-        g.fillRect(r);
-        g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.05f), 0.0f, 0.0f, Colours::white.withAlpha(0.0f), 0.0f, jmin(40.0f, r.getHeight()), false));
-        g.fillRect(r);
-        g.setColour(Colours::black);
-        g.drawRect(r, 1.2f);
-        g.setColour(Colours::white.withAlpha(0.10f));
-        g.drawRect(r.reduced(1.2f), 0.6f);
+        lcdGlass(g, {(float)w, (float)h});
     }
     void getIdealPopupMenuItemSizeWithOptions(const juce::String &, bool separator, int, int &w, int &h, const juce::PopupMenu::Options &) override
     {
@@ -611,25 +617,193 @@ void Panel::programMenu(juce::Component &display)
     });
 }
 
+/* the display folded down to name a program: the name as it is typed, then Save and Cancel. Enter saves, Esc or a click
+ * elsewhere cancels. A text editor nobody sees takes the keys (so a host passes them on), its text shown in the display's
+ * characters */
+class WriteBox : public juce::Component, private juce::Timer
+{
+public:
+    WriteBox(int displayWidth, const juce::String &title, const juce::String &name, std::function<void(juce::String)> save,
+             std::function<void()> close)
+        : head(title), pitch(lcdPitch((float)displayWidth)), onSave(std::move(save)), onClose(std::move(close))
+    {
+        setComponentID("write");
+        setSize(displayWidth, 2 * BORDER + 4 * LINE + GAP);
+        using TE = juce::TextEditor;
+        for (int id : {(int)TE::backgroundColourId, (int)TE::textColourId, (int)TE::outlineColourId, (int)TE::focusedOutlineColourId, (int)TE::shadowColourId,
+                       (int)TE::highlightColourId, (int)TE::highlightedTextColourId})
+            keys.setColour(id, juce::Colours::transparentBlack);
+        keys.setColour(juce::CaretComponent::caretColourId, juce::Colours::transparentBlack);
+        keys.setComponentID("keys");
+        keys.setInterceptsMouseClicks(false, false);
+        keys.setInputRestrictions(NAME_LEN - 1);
+        keys.setText(name, false);
+        keys.onTextChange = [this] { repaint(); };
+        keys.onReturnKey = [this] { finish(true); };
+        keys.onEscapeKey = [this] { finish(false); };
+        addAndMakeVisible(keys);
+        keys.setBounds(row(1).toNearestInt());
+        openedAt = juce::Time::getMillisecondCounter();
+        juce::Desktop::getInstance().addGlobalMouseListener(&outside);
+        startTimerHz(15);
+    }
+    ~WriteBox() override { juce::Desktop::getInstance().removeGlobalMouseListener(&outside); }
+
+    void start()
+    {
+        keys.grabKeyboardFocus();
+        keys.selectAll();
+    }
+    void paint(juce::Graphics &g) override
+    {
+        using namespace juce;
+        lcdGlass(g, getLocalBounds().toFloat());
+        text(g, 0, head, 0.42f, false);
+        {   /* the name: what is selected lit with dark dots, else a block where the next letter goes */
+            auto t = keys.getText();
+            auto sel = keys.getHighlightedRegion();
+            const float y0 = row(1).getCentreY() - pitch * 4.0f, cell = pitch * 6.0f;
+            drawLcdLine(g, t, LCD_MARGIN, y0, pitch, 1.0f, 1);
+            const bool blink = ((Time::getMillisecondCounter() - openedAt) / 450) % 2 == 0;
+            if (sel.isEmpty() && blink && keys.hasKeyboardFocus(true))
+                sel = Range<int>::withStartAndLength(keys.getCaretPosition(), 1);
+            if (!sel.isEmpty()) {
+                auto lit = Rectangle<float>(LCD_MARGIN + (float)sel.getStart() * cell - pitch * 0.5f, y0 - pitch * 0.8f, (float)sel.getLength() * cell, pitch * 9.6f);
+                Graphics::ScopedSaveState ss(g);
+                g.reduceClipRegion(lit.getSmallestIntegerContainer());
+                g.setColour(col::oled);
+                g.fillRect(lit);
+                drawLcdLine(g, t, LCD_MARGIN, y0, pitch, 1.0f, 1, true);
+            }
+        }
+        g.setColour(col::oled.withAlpha(0.28f));
+        g.fillRect(LCD_MARGIN, row(2).getY() - (float)GAP * 0.5f - 0.5f, (float)getWidth() - 2.0f * LCD_MARGIN, 1.0f);
+        const char *name[2] = {replaces() ? "Replace      Enter" : "Save         Enter", "Cancel         Esc"};
+        for (int i = 0; i < 2; i++) {
+            const bool on = over == i + 2;
+            if (on) {
+                g.setColour(col::oled);
+                g.fillRoundedRectangle(row(i + 2).reduced((float)BORDER, 0.5f), 2.0f);
+            }
+            text(g, i + 2, "  " + String(name[i]), 0.80f, on);
+        }
+    }
+    void mouseMove(const juce::MouseEvent &e) override
+    {
+        int o = -1;
+        for (int i = 2; i < 4; i++)
+            if (row(i).contains(e.position))
+                o = i;
+        if (o != over) {
+            over = o;
+            setMouseCursor(o < 0 ? juce::MouseCursor::NormalCursor : juce::MouseCursor::PointingHandCursor);
+            repaint();
+        }
+    }
+    void mouseExit(const juce::MouseEvent &) override
+    {
+        over = -1;
+        repaint();
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (row(1).contains(e.position)) {
+            keys.grabKeyboardFocus();
+            keys.setCaretPosition((int)((e.position.x - LCD_MARGIN) / (pitch * 6.0f) + 0.5f));
+            repaint();
+        }
+    }
+    void mouseUp(const juce::MouseEvent &e) override
+    {
+        if (row(2).contains(e.position))
+            finish(true);
+        else if (row(3).contains(e.position))
+            finish(false);
+    }
+
+private:
+    static constexpr int BORDER = 4, LINE = 20, GAP = 9;
+    juce::Rectangle<float> row(int i) const
+    {
+        return {0.0f, (float)(BORDER + i * LINE + (i > 1 ? GAP : 0)), (float)getWidth(), (float)LINE};
+    }
+    void text(juce::Graphics &g, int i, const juce::String &t, float bright, bool dark) const
+    {
+        drawLcdLine(g, t, LCD_MARGIN, row(i).getCentreY() - pitch * 4.0f, pitch, bright, i + 2, dark);
+    }
+    /* a program of that name is there already: it would be written over */
+    bool replaces() const { return Problem10Processor::fileFor(keys.getText().trim()).existsAsFile(); }
+    void timerCallback() override { repaint(row(1).toNearestInt()); }
+    void finish(bool save)
+    {
+        auto name = keys.getText().trim();
+        if (save && name.isEmpty())
+            return;
+        auto s = onSave;
+        auto c = onClose;                                    /* (c deletes this box) */
+        juce::MessageManager::callAsync([s, c, save, name] {
+            if (save)
+                s(name);
+            c();
+        });
+    }
+    struct Outside : juce::MouseListener {
+        explicit Outside(WriteBox &b) : box(b) {}
+        void mouseDown(const juce::MouseEvent &e) override
+        {
+            if (e.eventComponent != &box && !box.isParentOf(e.eventComponent) && juce::Time::getMillisecondCounter() - box.openedAt > 250)
+                box.finish(false);
+        }
+        WriteBox &box;
+    };
+    const juce::String head;
+    const float pitch;
+    std::function<void(juce::String)> onSave;
+    std::function<void()> onClose;
+    juce::TextEditor keys;
+    Outside outside{*this};
+    juce::uint32 openedAt = 0;
+    int over = -1;
+};
+
 void Panel::writeDialog()
 {
-    if (dialog != nullptr)
+    auto *display = findChildWithID("name");
+    auto *window = getParentComponent();
+    if (writeBox != nullptr || display == nullptr || window == nullptr)
         return;
-    int part = proc.editPart();
-    auto *w = new juce::AlertWindow("WRITE", "Save program " + juce::String(part ? "B" : "A") + " as your own:", juce::MessageBoxIconType::NoIcon, this);
-    w->addTextEditor("name", proc.programName(part), "Name");
-    w->addButton("Save", 1, juce::KeyPress(juce::KeyPress::returnKey));
-    w->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-    dialog = w;
+    const int part = proc.editPart();
     juce::Component::SafePointer<Panel> sp(this);
-    w->enterModalState(true, juce::ModalCallbackFunction::create([sp, w, part](int r) {
-        if (sp == nullptr || r != 1)
-            return;
-        auto name = w->getTextEditorContents("name").trim();
-        if (name.isEmpty())
-            return;
-        sp->message(sp->proc.writeProgram(part, name) >= 0 ? "WRITTEN: " + name : juce::String("COULD NOT WRITE"));
-    }), true);
+    auto box = std::make_unique<WriteBox>(
+        display->getWidth(), "WRITE PROGRAM " + juce::String(part ? "B" : "A"), proc.programName(part),
+        [sp, part](const juce::String &name) {
+            if (sp != nullptr)
+                sp->message(sp->proc.writeProgram(part, name) >= 0 ? "WRITTEN: " + name : juce::String("COULD NOT WRITE"));
+        },
+        [sp] {
+            if (sp != nullptr)
+                sp->writeBox.reset();
+        });
+    auto *b = box.get();
+    writeBox = std::move(box);
+    window->addAndMakeVisible(*b);                           /* (in the window, over the panel and a zoomed section's veil) */
+    placeWriteBox();
+    b->start();
+}
+
+/* right under the display, following the panel's scale; up over the display where the window ends too soon (zoomed in) */
+void Panel::placeWriteBox()
+{
+    auto *display = findChildWithID("name");
+    auto *window = getParentComponent();
+    if (writeBox == nullptr || display == nullptr || window == nullptr)
+        return;
+    auto at = getTransform().translated(getPosition());
+    writeBox->setTopLeftPosition(0, 0);
+    auto place = juce::AffineTransform::translation((float)display->getX(), (float)display->getBottom()).followedBy(at);
+    auto r = writeBox->getLocalBounds().toFloat().transformedBy(place);
+    place = place.translated(0.0f, juce::jmin(0.0f, (float)window->getHeight() - 4.0f - r.getBottom()));
+    writeBox->setTransform(place);
 }
 
 /* --------------------------------------------------------------------------- the layout --- */
@@ -990,6 +1164,7 @@ void Panel::timerCallback()
 {
     for (auto *l : live)
         l->poll();
+    placeWriteBox();                             /* (the window resized, a section zoomed, while it is open) */
     /* a knob moved from outside (a learned controller, the host's automation): its name and value on the displays */
     if (int i = watch.poll(proc); i >= 0)
         if (auto *rp = dynamic_cast<juce::RangedAudioParameter *>(proc.getParameters()[i]))

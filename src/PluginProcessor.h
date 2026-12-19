@@ -78,6 +78,7 @@ public:
     std::vector<juce::String> userCategories;
     std::vector<juce::File> userFiles;
     static juce::File programFolder();
+    static juce::File fileFor(const juce::String &name);   /* where a program of that name is written */
     void loadUserPrograms();
     int writeProgram(int part, const juce::String &name);   /* the part as it is, saved: its program number */
     bool edited(int part) const;

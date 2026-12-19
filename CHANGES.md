@@ -3,7 +3,7 @@
 The newest first. Pull requests put their notes under the Unreleased heading, each point on one line, and leave VERSION alone.
 
 ## Unreleased
-- Panel: the name is printed on the panel, in Fugaz One, instead of on a sticker
+- Panel: the name is printed on the panel, in the lettering of the maker's tag, instead of on a sticker
 - Panel: no scratches, scuffs or chips; the ? and Ko-fi buttons and the tooltips are gone (Cmd-click still types a value)
 - The program list looks like the display and opens right under it, as wide as it
 - Writing a program: the name is typed into the display's own fold-down; it says Replace when a program of that name exists

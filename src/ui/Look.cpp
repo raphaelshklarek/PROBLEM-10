@@ -13,7 +13,7 @@ namespace p10ui
  * statics: those are freed while the host unloads the DLL, under Windows' loader lock (PROPHET 67's lesson) */
 struct Store
 {
-    juce::Typeface::Ptr t[5];
+    juce::Typeface::Ptr t[4];
     juce::Image tag;
     std::map<int, juce::Image> coat[2];  /* the powder coat's tile, per pixel density: the panel's, the plates' */
 };
@@ -27,7 +27,6 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
-        store->t[4] = juce::Typeface::createSystemTypefaceFor(BinaryData::FugazOneRegular_ttf, BinaryData::FugazOneRegular_ttfSize);
         store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
     }
     return *store;
@@ -1314,20 +1313,33 @@ void drawWood(juce::Graphics &g, juce::Rectangle<float> r, float sc, int seed, b
         g.drawHorizontalLine((int)r.getY() + 1, r.getX(), r.getRight());
 }
 
-/* the name, printed on the panel like its legends, in Fugaz One (slanted, as the maker's tag at the other end): left
- * edge and middle of r, the letters' height being r's. Returns where the print ends */
-float drawName(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text)
+/* "PROBLEM 10" in the lettering of the maker's tag, no typeface: the R and the M are traced from SWTDR34MZ, the others drawn
+ * from its parts (the D's curves, the 3's bowls, the T's bars, its slant and weight). 240 units tall, y down; each with its
+ * place in the word. Printed like the legends: r's left edge and top, the letters' height being r's. Returns where it ends */
+float drawName(juce::Graphics &g, juce::Rectangle<float> r)
 {
     using namespace juce;
-    GlyphArrangement ga;
-    ga.addLineOfText(font(Face::name, 100.0f).withExtraKerningFactor(0.04f), text, 0.0f, 0.0f);
-    Path p;
-    ga.createPath(p);
-    auto b = p.getBounds();
+    struct Letter { float x; const char *path; };
+    static const Letter NAME[] = {
+        {1.0f, "M0 240 L119 0 L308 0 C346 0 366 24 357 62 C342 116 300 152 232 152 L112 152 L70 240 Z M162 50 L137 100 L238 100 C258 100 270 92 279 76 C288 60 281 50 264 50 Z"},
+        {296.0f, "M0 240 L119 0 L308 0 C346 0 366 24 357 62 C342 116 300 152 232 152 L291 240 L205 240 L140 152 L112 152 L70 240 Z M162 50 L137 100 L238 100 C258 100 270 92 279 76 C288 60 281 50 264 50 Z"},
+        {631.0f, "M159 0 L310 0 C346 0 361 22 350 56 L318 126 C284 202 252 240 195 240 L44 240 C8 240 -7 218 4 184 L36 114 C70 38 102 0 159 0 Z M159 53 C136 53 121 70 108 99 L82 155 C73 174 79 187 99 187 L195 187 C218 187 233 170 246 141 L272 85 C281 66 275 53 255 53 Z"},
+        {924.0f, "M0 240 L119 0 L318 0 C350 0 358 28 345 60 C334 92 318 112 289 120 C306 128 308 146 300 170 C284 214 254 240 212 240 Z M164 50 L143 92 L238 92 C252 92 260 86 266 73 C273 58 268 50 254 50 Z M117 145 L97 186 L188 186 C206 186 217 178 224 163 C230 151 226 145 214 145 Z"},
+        {1221.0f, "M0 240 L119 0 L189 0 L96 187 L222 187 L195 240 Z"},
+        {1439.0f, "M0 240 L119 0 L330 0 L303 53 L163 53 L142 95 L268 95 L241 147 L116 147 L96 187 L236 187 L210 240 Z"},
+        {1695.0f, "M0 240 L104 0 L171 0 L184 142 L313 0 L392 0 L296 240 L228 240 L283 112 L157 240 L139 240 L122 115 L67 240 Z"},
+        {2175.0f, "M8 240 L101 53 L45 53 L71 0 L200 0 L80 240 Z"},
+        {2309.0f, "M159 0 L290 0 C326 0 341 22 330 56 L298 126 C264 202 232 240 175 240 L44 240 C8 240 -7 218 4 184 L36 114 C70 38 102 0 159 0 Z M159 53 C136 53 121 70 108 99 L82 155 C73 174 79 187 99 187 L175 187 C198 187 213 170 226 141 L252 85 C261 66 255 53 235 53 Z"},
+    };
+    Path word;
+    for (auto &l : NAME)
+        word.addPath(Drawable::parseSVGPath(l.path), AffineTransform::translation(l.x, 0.0f));
+    word.setUsingNonZeroWinding(false);                      /* (the counters are holes) */
+    const auto b = word.getBounds();
     const float k = r.getHeight() / b.getHeight();
-    p.applyTransform(AffineTransform::translation(-b.getX(), -b.getY()).scaled(k).translated(r.getX(), r.getY()));
+    word.applyTransform(AffineTransform::translation(-b.getX(), -b.getY()).scaled(k).translated(r.getX(), r.getY()));
     g.setColour(col::legend);
-    g.fillPath(p);
+    g.fillPath(word);
     return r.getX() + b.getWidth() * k;
 }
 

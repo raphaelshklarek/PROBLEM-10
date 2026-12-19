@@ -1131,7 +1131,7 @@ void Panel::paintBackgroundRaw(juce::Graphics &g, float sc)
         if (auto *kn = dynamic_cast<Knob *>(c))
             drawReevesScale(g, c->getBounds().toFloat(), kn->isBipolar());
     /* the bottom strip: the name (flush with the sections' frames), the maker's tag */
-    const float nameEnd = drawName(g, {60.0f, 485.0f, 0.0f, 22.0f}, "PROBLEM 10");
+    const float nameEnd = drawName(g, {60.0f, 485.0f, 0.0f, 22.0f});
     drawLegend(g, "POLYPHONIC SYNTHESIZER", {nameEnd + 16.0f, 487.0f, 230.0f, 18.0f}, 10.0f, Justification::centredLeft, col::dim);
     drawTag(g, {(float)W - 204.0f, 482.0f, 140.0f, 28.0f});
 }

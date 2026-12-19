@@ -70,7 +70,6 @@ juce_add_binary_data(Problem10Data SOURCES
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
-    fonts/FugazOne-Regular.ttf
     res/swtdr34mz-tag.png
     res/knob-p10.png)
 

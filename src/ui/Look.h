@@ -22,7 +22,7 @@ const juce::Colour panel{0xff1b1b1d}, plate{0xff1d1e21}, plateDark{0xff111214}, 
     line{0xffd6d3cb}, orange{0xffffa526}, red{0xffffa526}, oledBg{0xff050302}, oled{0xffffc46a}, oledDim{0xff6b4a22};
 }
 
-enum class Face { label, title, logo, mono, name };   /* name: Fugaz One, for the instrument's name alone */
+enum class Face { label, title, logo, mono };
 
 /* the fonts and the tag: they live while an editor is open (a SharedResourcePointer in each) */
 struct UiResources
@@ -85,5 +85,5 @@ void drawWaveIcon(juce::Graphics &, juce::Rectangle<float> r, int shape, float t
 /* REEVES' knob scale (its knobs: Render.h, rvart::knobBody / knobPointer) */
 void drawReevesScale(juce::Graphics &, juce::Rectangle<float> r, bool bipolar);
 void drawWood(juce::Graphics &, juce::Rectangle<float> r, float sc, int seed, bool vertical);
-float drawName(juce::Graphics &, juce::Rectangle<float> r, const juce::String &text);
+float drawName(juce::Graphics &, juce::Rectangle<float> r);   /* PROBLEM 10, lettered as the tag */
 } // namespace p10ui
